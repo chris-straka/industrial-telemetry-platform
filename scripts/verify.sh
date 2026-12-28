@@ -71,6 +71,7 @@ diagnostics_consumer_lag() {
     compose exec -T kafka \
         /opt/kafka/bin/kafka-consumer-groups.sh \
         --bootstrap-server kafka:9092 \
+        --command-config /tls/client.properties \
         --describe \
         --group diagnostics-group \
         2>/dev/null \
