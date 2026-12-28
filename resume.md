@@ -1,4 +1,4 @@
-# Select two or three bullets for the role. Reproduce the synthetic numbers with make replay.
+# Select two or three bullets for the role. The detector results come from make replay.
 # See docs/Interview.md for demo steps, limitations and follow-up questions.
 projects:
   - id: telemetry
@@ -8,7 +8,7 @@ projects:
     bullets:
       - id: detector-gate
         track: swe
-        text: "Improved ML.NET overheat detection from 0 to 703 of 704 simulated events by keeping failed probe readings out of each machine’s rolling baseline, with no false alarms on 4,192 normal readings."
+        text: "Detected simulated overheating with a separate ML.NET baseline for each machine, and kept failed probe readings out of those baselines so they cannot hide a real fault."
       - id: edge-buffer
         track: swe
         text: "Built a SQLite gateway that buffers up to 500,000 sensor readings during outages, retries unconfirmed uploads and quarantines invalid records without blocking the queue."
