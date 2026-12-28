@@ -1,7 +1,8 @@
-.g means generated. The convention is old (designer files, source generators); what is
-new in .NET 6 is IMPLICIT USINGS, which is why this particular .g.cs exists at all.
+# Implicit imports
 
-[Where the worker stores its auto injected packages](/src/Industrial.Diagnostics.Worker/obj/Debug/net10.0/Industrial.Diagnostics.Worker.GlobalUsings.g.cs)
+[Directory.Build.props](../Directory.Build.props) enables implicit imports. A Debug build generates
+`src/Industrial.Diagnostics.Worker/obj/Debug/net10.0/Industrial.Diagnostics.Worker.GlobalUsings.g.cs`
+with the namespaces supplied by the SDK.
 
 [security](https://learn.microsoft.com/en-us/aspnet/core/security/?view=aspnetcore-10.0)
 [performance](https://learn.microsoft.com/en-us/aspnet/core/performance/overview?view=aspnetcore-10.0)

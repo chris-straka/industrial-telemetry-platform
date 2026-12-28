@@ -1,13 +1,13 @@
 # Where the network hops are
 
 ```
-sensor  --HTTP/JSON-->  edge gateway  --gRPC/HTTP2-->  ingestion api  --Kafka-->  worker
+sensor --HTTPS/JSON--> gateway --gRPC/HTTP2--> ingestion --Kafka--> diagnostics
         (LAN, cheap)                  (WAN, flaky)                    (binary/TCP)
 ```
 
 Each hop picks its own protocol because each hop has a different problem.
 
-Sensor -> gateway is on the same LAN with many dumb clients, so it stays dead simple.
+Sensors use JSON over HTTPS on the local network. Each device presents its own certificate.
 Gateway -> cloud crosses the internet with one client and a continuous stream, so it's gRPC.
 Inside the cloud it's Kafka, because there is more than one consumer.
 
@@ -310,7 +310,7 @@ These are separate choices and it's easy to conflate them.
 
 | hop | transport | payload |
 | --- | --- | --- |
-| sensor -> gateway | HTTP/1.1 | JSON |
+| sensor -> gateway | HTTPS with mutual TLS in Compose | JSON |
 | gateway -> cloud | HTTP/2 over mutually authenticated TLS in Compose | protobuf |
 | inside Kafka | Kafka binary/TCP | shared `TelemetryEnvelope` JSON |
 

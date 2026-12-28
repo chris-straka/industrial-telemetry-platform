@@ -1,223 +1,46 @@
-# Why use Kafka here?
+# Kafka delivery and recovery
 
-Kafka prevents us from dropping events when an API is overloaded (API -> Kafka -> Worker -> DB).
+The gateway retains readings until ingestion settles them. Kafka decouples the speed of ingestion from that of the database and the browser relay. A prolonged consumer outage can still outlast broker retention, and a full broker can reject new writes.
 
-Without Kafka, the DB could be overwhelmed with incoming sensor data.
-Scaling workers only scales compute, which causes you to hit the DB bottleneck sooner (~5000 writes/second).
-If DB is overwhelmed, the worker slows down, API waits longer for worker, API runs out of threads, events get dropped.
-If you add Kafka, the API no longer waits for the worker but for Kafka to respond back quickly.
+## Streams and consumers
 
-# Terms
+[Compose](../docker-compose.yaml) creates six partitions per topic on one broker with replication factor one. The client identities have distinct topic and group permissions.
 
-A kafka broker is the node that stores events/msgs.
+| Topic | Producer | Consumer | Key |
+| --- | --- | --- | --- |
+| `telemetry-events` | Ingestion | Diagnostics group and each Web API replica | Equipment ID |
+| `telemetry-alerts` | Diagnostics outbox | Each Web API replica | Equipment ID |
+| `telemetry-events-dlq` | Diagnostics | Operator inspection | Source topic, partition and offset |
 
-```cs
-// Adds msgs to the broker, typically only instantiated once (thread safe)
-IProducer kafka_producer = ProducerBuilder<MsgKey, MsgValue>(config).Build();
+Keying by equipment routes a machine's events to the same partition for a stable partition count. Kafka preserves log order within a partition. Retries can append an older reading later. The system stores event time separately and makes no global order guarantee.
 
-// Consumes msgs, has TCP connection to Kafka
-// Kafka automatically divides the work across groupIDs
-// Each consumer will read from a different partition in a topic
-IConsumer kafka_consumer = new ConsumerBuilder<Ignore, string>(config).Build();
-```
+## Production and partial settlement
 
-Topics are channels for related msgs, they have a 7 day storage limit by default.
-Topic storage is only limited to the broker's disk space (drops older msgs when full)
+[The producer](../src/Industrial.Ingestion.Api/Program.cs) uses idempotence and `Acks.All`. On the local single broker that still means just one replica. Producer idempotence protects the broker protocol's retries. An independent application resend after a lost gRPC response can still append another event with the same ID.
 
-A partition is a slice of a topic (they enable parallel reads).
-A consumer group shares the same topic, each partition belongs to a single consumer.
+[Ingestion](../src/Industrial.Ingestion.Api/Features/Ingestion/TelemetryService.cs) queues sends before waiting on the results. This allows batching without serially paying for a round trip per record.
 
-An "offset" is the sequential ID number for a msg in a partition.
-It's how Kafka tracks exactly where a consumer left off at.
+| Result | gRPC response | Gateway action |
+| --- | --- | --- |
+| Deterministic validation failure | Rejected ID | Quarantine and remove the live row |
+| Broker reports `Persisted` | Accepted ID | Remove the live row |
+| Queue exception, timeout, `NotPersisted` or `PossiblyPersisted` | Neither list | Keep the row for retry |
+| Lost reply, contradictory lists or unknown ID | No usable settlement | Keep the entire batch |
 
-A msg can store 1 MB by default but it can be configured.
-It is not meant to hold heavy files (like images), just small, fast events.
+The [mixed-batch test](../tests/Industrial.Ingestion.Tests/TelemetryServiceTests.cs) includes synchronous and asynchronous failures in one request. It also pins the generated protobuf response tags.
 
-# Queue vs Pub/Sub
+## Processing and replay
 
-You can give consumers the same consumer groupID or different groupIDs.
+[Diagnostics](../src/Industrial.Diagnostics.Worker/Features/Diagnostics/TelemetryConsumerWorker.cs) disables automatic commits. If persistence fails, it seeks back to the current offset before retrying. If seeking fails, it stops so that a later commit cannot silently skip the failed record.
 
-> Same Group ID (Load Balancing)
+The worker checks the ID before scoring. A unique index closes the race between that check and insertion. A failed transaction invalidates the machine's detector state. A fresh partition assignment clears the worker's cache. The next observation rebuilds its reference from the last plausible persisted temperatures.
 
-- Behavior: Kafka acts like a Queue. Partitions get divided among consumers.
-- Characteristics:
-    - Scale: You process data faster because work is shared.
-    - Fault Tolerance: If one instance dies, Kafka automatically reassigns its partitions to the others.
-    - Constraint: You cannot have more consumers than partitions; extra consumers will sit idle.
+Malformed JSON, invalid envelopes and tombstones take the [dead-letter path](../src/Industrial.Diagnostics.Worker/Features/Diagnostics/DeadLetterPublisher.cs). The copy contains the source coordinates, reason and bounded payload. An unconfirmed copy keeps the original offset retryable. The source coordinates identify duplicate copies.
 
-> Different Group IDs (Broadcasting/Fan-out)
+## Alerts and browser delivery
 
-- Behavior: Kafka acts like Publish/Subscribe. Every group gets a full copy of every message.
-- Characteristics:
-    - Independence: One group can be at the "beginning" of the topic while another is at the "end".
-    - Isolation: If the "Analytics" group crashes, the "Alerts" group keeps working perfectly.
-    - Cost: Higher resource usage on the Kafka Broker (more network and disk I/O).
-- When:
-    - If you wanted more than one microservice to have the API's telemetry data, you'd use Pub/Sub.
+An anomaly row and a pending alert commit in a single PostgreSQL transaction. The [publisher](../src/Industrial.Diagnostics.Worker/Features/Diagnostics/AlertOutboxPublisherWorker.cs) claims rows with `FOR UPDATE SKIP LOCKED`, stores the explanation and then publishes. A crash after Kafka accepts a message can cause a second send. Both sends use the original ID.
 
-# Msg Ordering
+Each [Web API replica](../src/Industrial.Web.Api/Program.cs) suffixes its group with the machine name. Distinct names let every replica consume both streams for its local clients. A new group starts at the latest offsets. The [browser](../src/Industrial.Web.Dashboard/src/app/app.component.ts) keeps separate windows for 2,000 event IDs and 500 alert IDs. Disconnects, a page refresh or eviction from those windows limit what the browser can deduplicate.
 
-By default, Kafka only orders msgs within a single partition, not across partitions.
-If you don't specify a key for the msg, kafka will do round robin with msgs across partitions.
-If you specify a msg key, then it will put all the msgs with the same key in the same partition.
-
-tractorID = 1 -> partition 1
-tractorID = 2 -> partition 2
-
-# Producer Acknowledgments
-
-The producer can fire and forget (0), wait for the partition leader (1) or wait for all brokers (All)
-
-```cs
-var producerConfig = new ProducerConfig
-{
-    BootstrapServers = "kafka:9092",
-    // durability vs latency
-    Acks = Acks.All, // Acks.None (0), Acks.Leader (1), Acks.All
-    // optional: make it explicit
-    EnableIdempotence = true
-};
-```
-
-# Producer Idempotence
-
-Off by default. With it off the producer -> broker hop can write the same message twice,
-when a retry follows a lost acknowledgement. It can also land messages out of order, since
-several requests are in flight at once and a retry of the first can arrive after the second
-already succeeded.
-
-For the broker to recognise a retry it needs two things:
-
-- **A producer id.** Handed out when the producer connects. Without it the broker cannot
-  tell "this is the same client as a moment ago" from "this is a stranger", and a retry
-  looks exactly like a new message.
-- **A counter on each batch.** librdkafka numbers the batches it sends, counting separately
-  per partition. This is not the reading's own `SequenceNumber` -- same words, different
-  thing, minted by a different component for a different purpose.
-
-The broker keeps the last few counter values per producer id and partition, then:
-
-- a value it has already seen means a retry, so it drops the batch and answers success
-  anyway (the client never learns, and does not need to)
-- a value that skips ahead means an earlier batch has not landed, so it rejects this one
-
-The first rule is what removes duplicates. The second is what keeps the partition ordered:
-without it the broker would happily write batch 5 while batch 4 was still being retried.
-
-Turning it on forces `acks=all`, caps in-flight requests at 5, and requires retries above
-zero. The producer refuses to start if you set any of those to a conflicting value.
-
-**It holds for one producer session only.** A restart gets a new producer id and the broker
-links nothing across the two, so a message re-sent after a restart is not deduplicated
-here. That is the job of the unique index on `MessageId` in Postgres, which also covers
-Kafka redelivering the same message to a consumer.
-
-**Why it is load-bearing here.** `TelemetryService` launches all 200 `ProduceAsync` calls
-before awaiting any of them, so several requests really are in flight -- exactly the
-condition where a retry can reorder a partition. Ordering per machine is the entire reason
-readings are keyed by `EquipmentId`.
-
-# Consumer Rebalancing
-
-When an instance joins or leaves a group, Kafka stops all consumers in that group to re-assign partitions.
-If one worker keeps crashing and restarting, it can constantly trigger these pauses and stop all work.
-
-# ALO "At-Least-Once" Delivery
-
-Kafka guarantees ALO delivery
-A worker might receive the same msg twice if the broker crashes before committing the offset.
-Your DB logic must therefore be idempotent, checking to see if the record already exists before inserting.
-
-# Topic Creation
-
-To control the defaults for a topic, you should eventually create them yourself.
-
-```cs
-using Confluent.Kafka;
-using Confluent.Kafka.Admin;
-
-var admin = new AdminClientBuilder(
-    new AdminClientConfig { BootstrapServers = "kafka:9092" }).Build();
-
-await admin.CreateTopicsAsync(new[] {
-    new TopicSpecification {
-        Name = "tractor-state",
-        NumPartitions = 6,
-        ReplicationFactor = 3,
-        Configs = new Dictionary<string,string> {
-            // by default, kafka will delete msgs after X time/size
-            { "cleanup.policy", "delete" },
-            // this will delete older msgs after a msg with the same key has a new value
-            { "cleanup.policy", "compact" },
-            { "delete.retention.ms", "86400000" }
-        }
-    }
-});
-```
-
-# Parallelism vs Thread Safety
-
-Because a consumer instance is not thread-safe, you cannot share one instance across multiple threads.
-To read from 5 partitions using 5 threads, you must create 5 separate consumer instances.
-
-# Healthcheck for Dev
-
-Kafka goes through "fencing" and "leader election" stages.
-A container can be "started" but refuse connections for 30 seconds while this happens.
-This command ensures the broker is fully "unfenced" and ready for your API to send data.
-
-```sh
-healthcheck:
-    test:
-        [
-            "CMD-SHELL",
-            "kafka-topics.sh --bootstrap-server localhost:9092 --list",
-        ]
-    interval: 10s
-    timeout: 10s
-    retries: 10
-```
-
-Health checks provide automated recovery; observability provides human analysis.
-
-Docker's healthcheck is a liveness and a readiness probe.
-Readiness probe (blocking dependencies until ready)
-Liveness probe (restarting the container if it fails repeatedly).
-
-# Poison Messages
-
-A poison message is one that fails every time it is processed. Nobody creates one on
-purpose -- it is what you get when bad data meets a retry-on-failure loop, and the danger
-is head-of-line blocking: the consumer retries the same message forever and everything
-behind it stops moving.
-
-Three ways to handle one, in rough order of how much work they are.
-
-**Dead letter queue.** Copy the message to a separate topic where unprocessable messages
-land with the failure reason attached, wait for that write to be acknowledged, then carry on.
-The source is not silently lost and a human can inspect it until the DLQ's retention expires.
-This is the right shape for anything you are audited on -- see `docs/Fintech.md`, where dropping
-a payment message is not an option. It is also the most machinery: another topic, an operator or
-consumer that reads it, and a decision about retention and replay.
-
-**Retry N times, then drop.** Give each message a few attempts on the theory that some
-failures are transient, and give up after a counter runs out. This only earns its keep
-when failures really are intermittent. A record that cannot be serialized will fail
-identically on every attempt, so the retries are pure latency.
-
-**Drop and log.** Delete it, log it loudly, and count it on a metric so the loss is
-visible rather than silent.
-
-The two durable poison boundaries use different forensic stores. If ingestion deterministically
-rejects an edge row, the gateway atomically copies it to bounded SQLite quarantine before removing
-it from the live queue. If Diagnostics receives malformed Kafka JSON or a tombstone, it publishes
-the source identity, bounded payload, and reason to `telemetry-events-dlq` before committing the
-source offset. A failed or ambiguous DLQ acknowledgement rewinds the source record instead.
-
-The gateway's version is milder than a classic poison message. The cloud names the ids it
-refuses in `rejected_message_ids` instead of failing the whole call, so the gateway never
-retries a refused reading and nothing queues behind it. Its quarantine is an audit trail, not a
-retry queue: entries expire by age and count so forensic evidence cannot consume the disk forever.
-
-Worth keeping straight: "poison pill" also means a sentinel value deliberately pushed onto
-a queue to tell a consumer to shut down. Same words, opposite intent.
+Run `make verify` for a drained snapshot. Use [the isolated harness](../scripts/e2e.sh) for known-ID failure injection and an ambiguous acknowledgement drill. A zero-lag snapshot by itself cannot establish that every sensor sample arrived.

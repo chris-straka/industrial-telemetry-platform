@@ -1,7 +1,6 @@
 # Security boundary
 
-Docker Compose demonstrates mutual TLS only on the WAN-shaped edge-gateway to ingestion-api gRPC
-hop. It does not make the whole local platform a zero-trust deployment.
+Compose uses mutual TLS between sensors and the gateway, between the gateway and ingestion, and on Kafka client connections. The local development CA and shared volumes define the limits of this demonstration.
 
 | hop or surface | Compose protection | current limitation |
 | --- | --- | --- |
@@ -13,8 +12,9 @@ hop. It does not make the whole local platform a zero-trust deployment.
 | Grafana | loopback-only port plus required admin login | development password in Compose config, applied on first init |
 | Prometheus / Alertmanager / MailHog / kafka-ui / pgAdmin | host ports bound to `127.0.0.1` | local-only exposure is not application authentication; no per-user login |
 
-The explicit boundary matters: saying “the platform uses mTLS” without naming the protected hop
-would overstate what this repository proves.
+Development mode also exposes the manual HTTP producer on loopback. It bypasses the
+gateway identity and durability checks. The optional advisor sends evidence over the local
+Compose network and may forward it to an external model provider.
 
 # Development PKI flow
 
@@ -36,8 +36,10 @@ and Kafka services start. It creates separately mounted named volumes:
 - a Postgres volume containing the database server certificate and private key in PEM form,
   mounted only into the database container.
 
-The CA private key is never mounted into an application container. Each application sees only its
-own leaf private key. Valid identities remain stable across normal Compose stops and restarts;
+The CA private key stays in the authority volume. Device identities share a sensor volume,
+and the .NET Kafka clients mount a common client volume. Each process selects its own leaf.
+A compromised container could read other private keys from the same mount. Split these volumes
+before treating credential access as isolated. Valid identities persist across ordinary restarts.
 `docker compose down -v` intentionally deletes the PKI volumes and causes new identities to be
 issued on the next start.
 
@@ -60,8 +62,8 @@ The edge presents its PFX and accepts the ingestion server only when all of thes
 
 Ingestion requires a client certificate at the TLS handshake, applies the corresponding private-CA
 and client-auth checks, and then requires the certificate's SHA-256 fingerprint in
-`allowed-client-sha256.txt`. Removing one fingerprint and restarting ingestion denies that client
-without changing the trust decision for other allowlisted gateways. The isolated E2E harness also
+`allowed-client-sha256.txt`. On the next successful policy reload, new handshakes with a
+removed fingerprint fail. Existing connections can remain open until they reconnect. The isolated E2E harness also
 checks that a TLS request without the gateway certificate is rejected.
 
 The policy disables certificate downloads and does not consult CRLs or OCSP. The explicit

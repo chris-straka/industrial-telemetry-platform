@@ -68,7 +68,7 @@ origin-side run total.
 - The current protobuf response baseline is `accepted_message_ids = 2` and
   `rejected_message_ids = 3`. Once a field is deployed, never renumber or reuse it; reserve removed
   deployed tags. Regression tests pin the current tags.
-- `ModelEngine` is an online IID spike detector, not a model trained from `training_data.csv`.
+- `ModelEngine` is an online IID spike detector. The builder fits a schema from a single example.
   State is isolated per `EquipmentId`, warmed from recent Postgres readings, and invalidated after
   a failed DB transaction. Physically implausible readings are range-gated and must never enter a
   detector window (one -999 dropout blinds the p-value to real overheats).
@@ -154,9 +154,9 @@ make db-update
 Docker Compose is the supported runnable path. Its edge-to-ingestion gRPC hop uses mutual TLS with
 a private development CA and an allowlisted gateway certificate fingerprint. That is a local
 demonstration of per-gateway identity, not a production PKI. Sensor-to-edge traffic uses mutual
-TLS with per-device client certificates bound to equipment IDs. Kafka client traffic uses
-server-side TLS against the dev CA on both listeners. Postgres and
-observability traffic remain plaintext and unauthenticated inside the Compose network.
+TLS with per-device client certificates bound to equipment IDs. Kafka uses mutual TLS and workload
+ACLs. Diagnostics connects to Postgres with VerifyFull TLS.
+Observability traffic remains plaintext and unauthenticated inside the Compose network.
 
 The Helm/Tilt/Terraform material is still a render/plan prototype, not a production deployment
 claim. Linting templates or producing a Terraform plan does not prove a real cluster, identity and
