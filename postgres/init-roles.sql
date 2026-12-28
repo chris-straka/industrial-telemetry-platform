@@ -29,3 +29,17 @@ ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
     GRANT ALL PRIVILEGES ON TABLES TO diagnostics;
 ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
     GRANT ALL PRIVILEGES ON SEQUENCES TO diagnostics;
+
+-- The daily report only reads, so its role gets SELECT and nothing else.
+SELECT format('CREATE ROLE reporter LOGIN PASSWORD %L', :'report_password')
+WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'reporter')\gexec
+
+SELECT format('ALTER ROLE reporter WITH LOGIN PASSWORD %L', :'report_password')
+WHERE EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'reporter')\gexec
+
+GRANT CONNECT ON DATABASE industrial_db TO reporter;
+GRANT USAGE ON SCHEMA public TO reporter;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO reporter;
+-- The worker creates its tables after this file first runs.
+ALTER DEFAULT PRIVILEGES FOR ROLE diagnostics IN SCHEMA public GRANT SELECT ON TABLES TO reporter;
+ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT SELECT ON TABLES TO reporter;

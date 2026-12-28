@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { equipmentName } from '../../lib/equipment';
 import { isPlausibleTemperature, type TelemetryEvent } from '../../models/telemetry';
 
 export interface ChartSeries {
@@ -101,7 +102,7 @@ export function layoutChart(series: ChartSeries[]): ChartGeometry | null {
         </div>
         <ul class="legend">
           @for (p of chart.paths; track p.equipmentId) {
-            <li><span class="swatch" [style.background]="p.color"></span>{{ p.equipmentId }}</li>
+            <li><span class="swatch" [style.background]="p.color"></span>{{ name(p.equipmentId) }}</li>
           }
         </ul>
         @if (chart.faults) {
@@ -154,6 +155,7 @@ export function layoutChart(series: ChartSeries[]): ChartGeometry | null {
   ],
 })
 export class TelemetryChartComponent {
+  readonly name = equipmentName;
   readonly dataSignal = signal<TelemetryEvent[]>([]);
 
   @Input()

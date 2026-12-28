@@ -37,7 +37,7 @@ describe('AlertsListComponent', () => {
     const rows = el.querySelectorAll('article');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('245.0 °C');
-    expect(rows[1].textContent).toContain('EQ-2');
+    expect(rows[1].textContent).toContain('Site 3 engine');
     expect(rows[1].textContent).toContain('Sensor fault');
     expect(rows[1].textContent).not.toContain('-999');
     expect(el.textContent).toContain('spike suspected');

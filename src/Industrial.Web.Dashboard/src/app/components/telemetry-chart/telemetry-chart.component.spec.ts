@@ -80,7 +80,7 @@ describe('TelemetryChartComponent', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('svg path')).toHaveLength(2);
-    expect(el.textContent).toContain('EQ-1');
-    expect(el.textContent).toContain('EQ-2');
+    expect(el.textContent).toContain('Site 2 engine');
+    expect(el.textContent).toContain('Site 3 engine');
   });
 });

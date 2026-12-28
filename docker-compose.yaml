@@ -183,6 +183,28 @@ services:
     extra_hosts:
       - host.docker.internal:host-gateway
 
+  # Emails yesterday's report every morning. Read it in the MailHog inbox below, or run
+  # `make report` for today so far.
+  daily-report:
+    image: daily-report
+    build:
+      context: src/daily-report
+    environment:
+      - DATABASE_URL=host=postgres dbname=industrial_db user=reporter password=reporter-password sslmode=verify-full sslrootcert=/kafka-tls/ca.crt
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+      - REPORT_FROM=reports@industrial-platform.local
+      - REPORT_TO=operations@industrial-platform.local
+      - REPORT_HOUR=${REPORT_HOUR:-6}
+      - REPORT_TIMEZONE=${REPORT_TIMEZONE:-UTC}
+    volumes:
+      - kafka_tls_data:/kafka-tls:ro
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      mailhog:
+        condition: service_started
+
   diagnostics-worker:
     image: diagnostics-worker
     build:
@@ -349,11 +371,13 @@ services:
     environment:
       PGPASSWORD: password
       POSTGRES_DIAGNOSTICS_PASSWORD: diagnostics-password
+      POSTGRES_REPORTER_PASSWORD: reporter-password
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         psql "host=postgres user=admin dbname=industrial_db sslmode=verify-full sslrootcert=/pg-tls/ca.crt" \
           -v diag_password="$$POSTGRES_DIAGNOSTICS_PASSWORD" \
+          -v report_password="$$POSTGRES_REPORTER_PASSWORD" \
           -v ON_ERROR_STOP=1 \
           -f /init/init-roles.sql
     depends_on:
@@ -610,8 +634,8 @@ services:
       observability-storage-init:
         condition: service_completed_successfully
 
-  # Local SMTP sink and inbox UI for Alertmanager mail. The operator reads
-  # firing alerts at http://localhost:8025; nothing leaves this machine.
+  # Local SMTP sink and inbox UI for Alertmanager mail and the daily report. The operator
+  # reads both at http://localhost:8025; nothing leaves this machine.
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:

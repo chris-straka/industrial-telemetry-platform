@@ -6,7 +6,7 @@ help:
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
 
 # .PHONY tells Make these are cmd names, not files on my hard drive
-.PHONY: help fleet dev k8s up upd down clean train replay certs certs-check restore test frontend ls migrate db-update db-check db-rows logs infra-up run-api run-worker run-em run-gw infra-validate infra-init infra-plan infra-apply infra-destroy \
+.PHONY: help report fleet dev k8s up upd down clean train replay certs certs-check restore test frontend ls migrate db-update db-check db-rows logs infra-up run-api run-worker run-em run-gw infra-validate infra-init infra-plan infra-apply infra-destroy \
 	chaos-cloud-down chaos-cloud-up chaos-gateway-kill queue verify e2e demo-help
 
 dev: ## Tilt dev loop
@@ -29,6 +29,9 @@ clean: ## docker compose down -v (WIPES all local data, observability history, a
 
 replay: ## compare gated and ungated detectors on the same seeded fault stream
 	dotnet test tests/Industrial.Diagnostics.Tests -c Release --filter DetectorQualityTests --logger "console;verbosity=detailed"
+
+report: ## email today's report so far to the local inbox (http://localhost:8025)
+	docker compose run --rm daily-report send
 
 train: ## rebuild the online IID detector configuration in model.zip
 	dotnet run --project src/Industrial.Data.ML

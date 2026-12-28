@@ -14,7 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
 import { isPlausibleTemperature } from '../../models/telemetry';
-import type { EquipmentSummary } from '../../lib/equipment';
+import { equipmentName, type EquipmentSummary } from '../../lib/equipment';
 
 export const EQUIPMENT_COLUMNS = ['show', 'equipment', 'points', 'lastTemp', 'gaps'] as const;
 
@@ -37,7 +37,7 @@ export const EQUIPMENT_COLUMNS = ['show', 'equipment', 'points', 'lastTemp', 'ga
         <h2>Fleet</h2>
         <mat-form-field appearance="outline" class="filter">
           <mat-label>Filter equipment</mat-label>
-          <input matInput [formControl]="filter" placeholder="EQ-" aria-label="Filter equipment" />
+          <input matInput [formControl]="filter" placeholder="Site 1" aria-label="Filter equipment" />
         </mat-form-field>
         <table mat-table [dataSource]="rows()" class="equipment" aria-label="Fleet">
           <ng-container matColumnDef="show">
@@ -46,13 +46,13 @@ export const EQUIPMENT_COLUMNS = ['show', 'equipment', 'points', 'lastTemp', 'ga
               <mat-checkbox
                 [checked]="!hiddenSignal().has(row.equipmentId)"
                 (change)="toggle.emit(row.equipmentId)"
-                [aria-label]="'Show ' + row.equipmentId"
+                [aria-label]="'Show ' + name(row.equipmentId)"
               />
             </td>
           </ng-container>
           <ng-container matColumnDef="equipment">
             <th mat-header-cell *matHeaderCellDef>Equipment</th>
-            <td mat-cell *matCellDef="let row">{{ row.equipmentId }}</td>
+            <td mat-cell *matCellDef="let row">{{ name(row.equipmentId) }}<small>{{ row.equipmentId }}</small></td>
           </ng-container>
           <ng-container matColumnDef="points">
             <th mat-header-cell *matHeaderCellDef>Points</th>
@@ -95,6 +95,7 @@ export const EQUIPMENT_COLUMNS = ['show', 'equipment', 'points', 'lastTemp', 'ga
       @media (max-width: 560px) {
         th, td { padding: 0 4px; font-size: 0.78rem; }
       }
+      small { margin-left: 8px; color: #526479; }
       tr.muted {
         opacity: 0.55;
       }
@@ -103,6 +104,7 @@ export const EQUIPMENT_COLUMNS = ['show', 'equipment', 'points', 'lastTemp', 'ga
 })
 export class EquipmentPanelComponent {
   readonly plausible = isPlausibleTemperature;
+  readonly name = equipmentName;
   readonly summariesSignal = signal<EquipmentSummary[]>([]);
   readonly hiddenSignal = signal<Set<string>>(new Set());
 
@@ -128,6 +130,8 @@ export class EquipmentPanelComponent {
     const needle = this.filterText().trim().toLowerCase();
     const all = this.summariesSignal();
     if (needle === '') return all;
-    return all.filter((s) => s.equipmentId.toLowerCase().includes(needle));
+    return all.filter(({ equipmentId }) =>
+      `${equipmentName(equipmentId)} ${equipmentId}`.toLowerCase().includes(needle),
+    );
   });
 }

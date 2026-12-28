@@ -36,6 +36,12 @@ export function summarizeEquipment(events: TelemetryEvent[]): EquipmentSummary[]
     });
   }
 
-  summaries.sort((a, b) => a.equipmentId.localeCompare(b.equipmentId));
+  summaries.sort((a, b) => a.equipmentId.localeCompare(b.equipmentId, 'en', { numeric: true }));
   return summaries;
+}
+
+// EQ-0 becomes "Site 1 engine". The daily report's display_name does the same.
+export function equipmentName(equipmentId: string): string {
+  const match = /^EQ-(\d+)$/.exec(equipmentId);
+  return match ? `Site ${Number(match[1]) + 1} engine` : equipmentId;
 }

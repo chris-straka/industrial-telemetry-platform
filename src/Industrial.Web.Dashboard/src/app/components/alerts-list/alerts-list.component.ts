@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { equipmentName } from '../../lib/equipment';
 import { isPlausibleTemperature, type TelemetryAlert } from '../../models/telemetry';
 
 /** Global anomaly feed. The equipment filter affects only the chart. */
@@ -13,7 +14,7 @@ import { isPlausibleTemperature, type TelemetryAlert } from '../../models/teleme
     @for (alert of alerts; track alert.MessageId) {
       <article>
         <header>
-          <strong>{{ alert.EquipmentId }}</strong>
+          <strong>{{ name(alert.EquipmentId) }}</strong>
           @if (plausible(alert.EngineTemperature)) {
             <span>{{ alert.EngineTemperature.toFixed(1) }} °C</span>
           } @else {
@@ -40,4 +41,5 @@ import { isPlausibleTemperature, type TelemetryAlert } from '../../models/teleme
 export class AlertsListComponent {
   @Input() alerts: TelemetryAlert[] = [];
   readonly plausible = isPlausibleTemperature;
+  readonly name = equipmentName;
 }

@@ -37,6 +37,7 @@ describe('EquipmentPanelComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Site 2 engine');
     expect(el.textContent).toContain('EQ-1');
     expect(el.textContent).toContain('95.5');
     expect(el.textContent).toContain('—');
@@ -71,7 +72,7 @@ describe('EquipmentPanelComponent', () => {
     const component = fixture.componentInstance;
     const onSpy = vi.fn();
     component.toggle.subscribe(onSpy);
-    component.filter.setValue('EQ-2');
+    component.filter.setValue('site 3');
     fixture.detectChanges();
     expect(component.rows().map((r) => r.equipmentId)).toEqual(['EQ-2']);
     expect(onSpy).not.toHaveBeenCalled();

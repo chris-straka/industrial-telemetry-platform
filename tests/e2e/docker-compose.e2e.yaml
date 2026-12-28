@@ -43,6 +43,12 @@ services:
       Outbox__PublishedRetentionHours: "168"
       Outbox__MaintenanceIntervalSeconds: "5"
 
+  daily-report:
+    image: industrialplatform-e2e-daily-report
+
+  mailhog:
+    ports: !reset []
+
   postgres:
     ports: !reset []
 
