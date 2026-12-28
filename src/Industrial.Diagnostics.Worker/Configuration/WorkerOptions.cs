@@ -83,8 +83,11 @@ public enum DiagnosisProvider
     /// <summary>Deterministic rule-based advice; no key, no network.</summary>
     Offline,
 
-    /// <summary>Google Gemini, with the offline advisor as the fallback on any failure.</summary>
-    Gemini,
+    /// <summary>
+    /// The LangChain service in src/diagnosis-advisor, with the offline advisor as the fallback on
+    /// any failure.
+    /// </summary>
+    LangChain,
 }
 
 public class DiagnosisOptions
@@ -95,18 +98,20 @@ public class DiagnosisOptions
     // fresh clone and CI never need an API key or make a paid call.
     [EnumDataType(typeof(DiagnosisProvider))]
     public DiagnosisProvider Provider { get; set; } = DiagnosisProvider.Offline;
+
+    // How long an alert waits for its text before the offline diagnosis is used instead.
+    [Range(1, 120)]
+    public int TimeoutSeconds { get; set; } = 20;
 }
 
-/// <summary>Bound and validated only when <see cref="DiagnosisProvider.Gemini"/> is selected.</summary>
-public class GeminiOptions
+/// <summary>Bound and validated only when <see cref="DiagnosisProvider.LangChain"/> is selected.</summary>
+public class DiagnosisServiceOptions
 {
-    public const string Section = "Gemini";
+    public const string Section = "DiagnosisService";
 
     [Required(AllowEmptyStrings = false)]
-    public string ApiKey { get; set; } = string.Empty;
-
-    [Required(AllowEmptyStrings = false)]
-    public string Model { get; set; } = string.Empty;
+    [Url]
+    public string BaseUrl { get; set; } = string.Empty;
 }
 
 public class ConsumerOptions

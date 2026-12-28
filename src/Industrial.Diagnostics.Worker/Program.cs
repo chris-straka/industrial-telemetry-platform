@@ -1,7 +1,5 @@
 using Confluent.Kafka;
 
-using Google.GenAI;
-
 using Industrial.Diagnostics.Worker.Configuration;
 using Industrial.Diagnostics.Worker.Features.Diagnostics;
 using Industrial.Diagnostics.Worker.Features.Diagnostics.Advice;
@@ -149,19 +147,22 @@ builder.Services.AddSingleton(
     new ModelEngine(Path.Combine(AppContext.BaseDirectory, "model.zip"))
 );
 // The offline advisor is always registered: it is the default and the fallback when an LLM call
-// fails. Gemini's key is validated only when Gemini is actually selected.
+// fails. The service's address is validated only when LangChain is actually selected.
 builder.Services.AddSingleton<RuleBasedDiagnosisAdvisor>();
-if (diagnosis.Provider == DiagnosisProvider.Gemini)
+if (diagnosis.Provider == DiagnosisProvider.LangChain)
 {
     builder
-        .Services.AddOptions<GeminiOptions>()
-        .Bind(builder.Configuration.GetSection(GeminiOptions.Section))
+        .Services.AddOptions<DiagnosisServiceOptions>()
+        .Bind(builder.Configuration.GetSection(DiagnosisServiceOptions.Section))
         .ValidateDataAnnotations()
         .ValidateOnStart();
-    builder.Services.AddSingleton(services => new Client(
-        apiKey: services.GetRequiredService<IOptions<GeminiOptions>>().Value.ApiKey
-    ));
-    builder.Services.AddSingleton<IDiagnosisAdvisor, GeminiDiagnosisAdvisor>();
+    builder.Services.AddHttpClient<IDiagnosisAdvisor, LangChainDiagnosisAdvisor>(
+        (services, http) =>
+        {
+            var service = services.GetRequiredService<IOptions<DiagnosisServiceOptions>>().Value;
+            http.BaseAddress = new Uri(service.BaseUrl);
+        }
+    );
 }
 else
 {

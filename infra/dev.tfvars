@@ -27,7 +27,6 @@ external_secret = {
   enabled                               = false
   secret_store_name                     = ""
   secret_store_kind                     = "ClusterSecretStore"
-  gemini_api_key_remote_key             = ""
   postgres_connection_string_remote_key = ""
   postgres_password_remote_key          = ""
 }

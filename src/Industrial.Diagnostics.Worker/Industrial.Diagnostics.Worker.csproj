@@ -4,7 +4,6 @@
 
   <ItemGroup>
     <PackageReference Include="Confluent.Kafka" Version="2.15.1" />
-    <PackageReference Include="Google.GenAI" Version="1.6.1" />
     <!-- Keep the runtime EF assemblies explicit and aligned with the design package. Without
          these, a referencing test project resolves Npgsql's lower minimum and cannot load this
          assembly, which was compiled against 10.0.12. -->

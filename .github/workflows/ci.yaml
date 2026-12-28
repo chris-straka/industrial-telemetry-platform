@@ -36,6 +36,16 @@ jobs:
       - name: Run regression tests
         run: dotnet test IndustrialPlatform.slnx --configuration Release --no-build --collect:"XPlat Code Coverage"
 
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Lint and test the diagnosis advisor
+        working-directory: src/diagnosis-advisor
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -60,8 +70,6 @@ jobs:
 
       - name: Validate Compose model
         run: docker compose config --quiet
-        env:
-          GEMINI_API_KEY: ci-config-validation-only
 
       - uses: azure/setup-helm@v4
         with:
@@ -81,7 +89,6 @@ jobs:
             --namespace industrial-platform \
             --output-dir "$RUNNER_TEMP/helm-optional" \
             --set externalSecret.enabled=true \
-            --set externalSecret.remoteRefs.geminiApiKey.key=ci/gemini \
             --set externalSecret.remoteRefs.postgresConnectionString.key=ci/postgres-connection \
             --set externalSecret.remoteRefs.postgresPassword.key=ci/postgres-password \
             --set istio.enabled=true \
@@ -90,7 +97,6 @@ jobs:
             --set transportSecurity.edgeGateway.secretName=ci-edge-mtls
           helm lint chart \
             --set externalSecret.enabled=true \
-            --set externalSecret.remoteRefs.geminiApiKey.key=ci/gemini \
             --set externalSecret.remoteRefs.postgresConnectionString.key=ci/postgres-connection \
             --set externalSecret.remoteRefs.postgresPassword.key=ci/postgres-password \
             --set istio.enabled=true \
@@ -107,5 +113,3 @@ jobs:
 
       - name: Run isolated failure and recovery suite
         run: ./scripts/e2e.sh
-        env:
-          GEMINI_API_KEY: e2e-config-validation-only

@@ -104,11 +104,6 @@ locals {
         forceString = true
       },
       {
-        name        = "externalSecret.remoteRefs.geminiApiKey.key"
-        value       = var.external_secret.gemini_api_key_remote_key
-        forceString = true
-      },
-      {
         name        = "externalSecret.remoteRefs.postgresConnectionString.key"
         value       = var.external_secret.postgres_connection_string_remote_key
         forceString = true

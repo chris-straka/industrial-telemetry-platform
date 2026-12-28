@@ -20,12 +20,11 @@ platform:
     deadLetterTopic: &deadLetterTopic telemetry-events-dlq
 
   # This Secret is never created with literal values by the chart. Either provision it yourself
-  # or enable externalSecret below. It must contain all three named keys. The connection string
+  # or enable externalSecret below. It must contain both named keys. The connection string
   # should resemble:
   # Host=industrial-platform-postgresql;Port=5432;Database=industrial_db;Username=industrial;Password=<secret>
   applicationSecret:
     name: industrial-platform-secrets
-    geminiApiKeyKey: gemini-api-key
     postgresConnectionStringKey: postgres-connection-string
     postgresPasswordKey: postgres-password
 
@@ -81,10 +80,8 @@ diagnosticsWorker:
   replicaCount: 1
   kafkaGroupId: diagnostics-group
   kafkaReadinessTimeoutSeconds: 3
-  # The chart wires a Gemini key from the application secret, so it opts into the LLM advisor.
-  # Offline needs no key; any Gemini failure falls back to the offline text anyway.
-  diagnosisProvider: Gemini
-  geminiModel: gemini-flash-lite-latest
+  # The chart does not deploy src/diagnosis-advisor, so diagnosis stays rule-based here.
+  diagnosisProvider: Offline
   consumer:
     baseBackoffSeconds: 1
     maxBackoffSeconds: 30
@@ -127,9 +124,6 @@ externalSecret:
     kind: ClusterSecretStore
   # When enabled, set each remote key. `property` is optional for a scalar remote secret.
   remoteRefs:
-    geminiApiKey:
-      key: ""
-      property: ""
     postgresConnectionString:
       key: ""
       property: ""
@@ -146,7 +140,7 @@ istio:
     - "*"
 
 # Dependency configuration. PostgreSQL reads its password from the same pre-provisioned Secret as
-# the diagnostics worker; no database or Gemini credentials are committed in this values file.
+# the diagnostics worker; no database credentials are committed in this values file.
 postgresql:
   enabled: true
   fullnameOverride: industrial-platform-postgresql

@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text;
+
 using Industrial.Diagnostics.Worker.Features.Diagnostics.Advice;
 
 namespace Industrial.Diagnostics.Tests;
@@ -24,7 +27,11 @@ public sealed class DiagnosisAdvisorTests
             DetectorScore: 245,
             DetectorPValue: 0.0012,
             DetectorHistoryCount: 20,
-            history ?? History
+            [
+                .. (history ?? History).Select(t => new ContextReading("EQ-3", 1, t, 45, false)),
+            ],
+            [new ContextReading("EQ-4", 1, 90, 48, false)],
+            AnomaliesLast24Hours: 2
         );
 
     [Fact]
@@ -105,15 +112,62 @@ public sealed class DiagnosisAdvisorTests
     }
 
     [Fact]
-    public void Gemini_prompt_carries_the_computed_evidence()
+    public async Task Service_gets_the_context_and_its_answer_becomes_the_text()
     {
-        var prompt = GeminiDiagnosisAdvisor.BuildPrompt(Evidence(245, oilPressure: 31));
+        var service = new StubService(
+            HttpStatusCode.OK,
+            """
+            {"category":"lubrication","confidence":"high","cause":"Oil pressure fell first.",
+             "evidence":["Oil 31.0"],"steps":["Stop it","Check the pump","Inspect bearings"]}
+            """
+        );
 
-        Assert.Contains("Rule-based pattern: SuddenSpike", prompt);
-        Assert.Contains("robust z", prompt);
-        Assert.Contains("p-value 0.0012", prompt);
-        Assert.Contains("Oil pressure 31.0", prompt);
-        Assert.Contains("Previous temperatures (C, oldest first): -999.0, 83.0, 99.0", prompt);
-        Assert.Contains("exactly 3 numbered corrective steps", prompt);
+        var text = await service.Advisor.DiagnoseAsync(
+            Evidence(245, oilPressure: 31),
+            CancellationToken.None
+        );
+
+        Assert.Contains("\"pattern\":\"SuddenSpike\"", service.Sent);
+        Assert.Contains("\"fleet\":[{\"equipmentId\":\"EQ-4\"", service.Sent);
+        Assert.Contains("\"anomaliesLast24Hours\":2", service.Sent);
+        Assert.StartsWith("[AI diagnosis] EQ-3 read 245.0 C", text);
+        Assert.Contains("Likely cause (high confidence): Oil pressure fell first.", text);
+        Assert.EndsWith("1. Stop it. 2. Check the pump. 3. Inspect bearings.", text);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway, "{}")]
+    [InlineData(HttpStatusCode.OK, "{}")]
+    [InlineData(HttpStatusCode.OK, """{"cause":"x","evidence":["y"],"steps":["only one"]}""")]
+    public async Task Unusable_answers_throw_so_the_offline_text_is_used(
+        HttpStatusCode status,
+        string body
+    )
+    {
+        var service = new StubService(status, body);
+
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            service.Advisor.DiagnoseAsync(Evidence(245), CancellationToken.None)
+        );
+    }
+
+    private sealed class StubService(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        public string Sent { get; private set; } = string.Empty;
+
+        public LangChainDiagnosisAdvisor Advisor =>
+            new(new HttpClient(this) { BaseAddress = new Uri("http://advisor/") });
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            Sent = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
+        }
     }
 }

@@ -22,6 +22,7 @@ public sealed class AlertOutboxPublisherWorker(
     IProducer<string, string> producer,
     IOptions<KafkaOptions> kafkaOptions,
     IOptions<OutboxOptions> outboxOptions,
+    IOptions<DiagnosisOptions> diagnosisOptions,
     WorkerMetrics metrics,
     ILogger<AlertOutboxPublisherWorker> logger,
     IDiagnosisAdvisor advisor
@@ -42,6 +43,7 @@ public sealed class AlertOutboxPublisherWorker(
     private readonly TimeSpan _maintenanceInterval = TimeSpan.FromSeconds(
         outboxOptions.Value.MaintenanceIntervalSeconds
     );
+    private const int FleetScanRows = 500;
     private DateTimeOffset _nextMaintenanceAt = DateTimeOffset.MinValue;
     private int _consecutiveFailures;
 
@@ -224,7 +226,7 @@ public sealed class AlertOutboxPublisherWorker(
         using var adviceTimeout = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken
         );
-        adviceTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+        adviceTimeout.CancelAfter(TimeSpan.FromSeconds(diagnosisOptions.Value.TimeoutSeconds));
 
         try
         {
@@ -246,9 +248,10 @@ public sealed class AlertOutboxPublisherWorker(
     }
 
     /// <summary>
-    /// Reads the committed anomaly row and the equipment's preceding readings. Both queries use
-    /// the (EquipmentId, OccurredAt) and MessageId indexes. A missing row (pruned or hand-made
-    /// outbox entry) still yields evidence from the alert itself.
+    /// Reads the committed anomaly row, the equipment's preceding readings and faults, and what the
+    /// other machines reported around the same time. Every query uses the MessageId,
+    /// (EquipmentId, OccurredAt), or primary key index. A missing row (pruned or hand-made outbox
+    /// entry) still yields evidence from the alert itself.
     /// </summary>
     internal static async Task<DiagnosisEvidence> LoadEvidenceAsync(
         AppDbContext db,
@@ -268,9 +271,37 @@ public sealed class AlertOutboxPublisherWorker(
             .Where(r => r.EquipmentId == alert.EquipmentId && r.OccurredAt < before)
             .OrderByDescending(r => r.OccurredAt)
             .Take(DiagnosisEvidence.RecentWindow)
-            .Select(r => r.EngineTemperature)
             .ToListAsync(cancellationToken);
         recent.Reverse();
+
+        var dayBefore = before.AddDays(-1);
+        var anomaliesLast24Hours = await db.TelemetryReadings.CountAsync(
+            r =>
+                r.EquipmentId == alert.EquipmentId
+                && r.OccurredAt >= dayBefore
+                && r.OccurredAt < before
+                && r.IsAnomaly,
+            cancellationToken
+        );
+
+        // Ids are time-ordered, so the newest rows come off the primary key without an index on
+        // OccurredAt alone. After a long backlog none may be near this reading, and the advisor is
+        // then told that no other machine was reporting.
+        var fleetSince = before - DiagnosisEvidence.FleetWindow;
+        var newest = await db
+            .TelemetryReadings.AsNoTracking()
+            .OrderByDescending(r => r.Id)
+            .Take(FleetScanRows)
+            .ToListAsync(cancellationToken);
+        var fleet = newest
+            .Where(r =>
+                r.EquipmentId != alert.EquipmentId
+                && r.OccurredAt <= before
+                && r.OccurredAt > fleetSince
+            )
+            .OrderByDescending(r => r.OccurredAt)
+            .DistinctBy(r => r.EquipmentId)
+            .Take(DiagnosisEvidence.FleetLimit);
 
         return new DiagnosisEvidence(
             alert.EquipmentId,
@@ -280,8 +311,19 @@ public sealed class AlertOutboxPublisherWorker(
             reading?.DetectorScore,
             reading?.DetectorPValue,
             reading?.DetectorHistoryCount,
-            recent
+            [.. recent.Select(Context)],
+            [.. fleet.Select(Context)],
+            anomaliesLast24Hours
         );
+
+        ContextReading Context(TelemetryReading r) =>
+            new(
+                r.EquipmentId,
+                (before - r.OccurredAt).TotalSeconds,
+                r.EngineTemperature,
+                r.OilPressure,
+                r.IsAnomaly
+            );
     }
 
     internal static bool TryReadPendingEnrichment(

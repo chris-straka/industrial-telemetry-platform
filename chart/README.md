@@ -8,7 +8,6 @@ operator responsibilities.
 
 Before installation, create the Secret named by `platform.applicationSecret.name` with:
 
-- `gemini-api-key`
 - `postgres-password`
 - `postgres-connection-string`, using the same password and the dependency Service host
   `industrial-platform-postgresql`

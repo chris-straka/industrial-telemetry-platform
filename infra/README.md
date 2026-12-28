@@ -13,11 +13,11 @@ It remains a deployment prototype. Before an apply, an operator must provide:
 - a versioned S3 state bucket and IAM access for encrypted state plus the `.tflock` object;
 - published application images and an accessible Git repository/revision;
 - either the named Kubernetes application Secret or a working External Secrets Operator,
-  SecretStore/ClusterSecretStore, and the three referenced remote secret values;
+  SecretStore/ClusterSecretStore, and the two referenced remote secret values;
 - storage classes, DNS/ingress, TLS/mTLS, and an OTLP collector appropriate to the target cluster.
 
-The Gemini API key is intentionally not a Terraform variable. Terraform and the Argo Application
-carry only the remote-secret identifier; the value moves directly from the external secret store
+Secret values are intentionally not Terraform variables. Terraform and the Argo Application
+carry only the remote-secret identifiers; the values move directly from the external secret store
 to a Kubernetes Secret. With `external_secret.enabled = false`, create that Secret out of band.
 
 ## Validate locally

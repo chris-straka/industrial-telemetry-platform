@@ -31,9 +31,8 @@ services:
   diagnostics-worker:
     image: industrialplatform-e2e-diagnostics-worker
     environment:
-      # The test uses ordinary readings and never relies on a remote AI response. A non-empty
-      # value is still required by startup validation.
-      Gemini__ApiKey: e2e-not-a-real-key
+      # The test never relies on an AI response.
+      Diagnosis__Provider: Offline
       Kafka__DeadLetterTopic: telemetry-events-dlq
       Kafka__ReadinessTimeoutSeconds: "3"
       Consumer__BaseBackoffSeconds: "1"

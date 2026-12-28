@@ -57,10 +57,11 @@ standard deviation, so earlier faults barely move the baseline
 (`src/Industrial.Diagnostics.Worker/Features/Diagnostics/Advice/RuleBasedDiagnosisAdvisor.cs:48`).
 
 **LLM as optional enrichment.** Diagnosis runs after the decision has committed, so a slow or
-failing model can delay an alert's text but cannot change whether the alert exists. Gemini is
-opt-in, its prompt is built from the same computed evidence
-(`src/Industrial.Diagnostics.Worker/Features/Diagnostics/Advice/GeminiDiagnosisAdvisor.cs:39`),
-and failures fall back to the offline text (`AlertOutboxPublisherWorker.cs:210`).
+failing model can delay an alert's text but cannot change whether the alert exists. It is
+opt-in: a Python service built on LangChain (`src/diagnosis-advisor/diagnosis/advisor.py`) gets
+the same statistics plus oil history, the other machines, and earlier faults. LangChain turns the
+`Diagnosis` class into the format the model must answer in and makes the model easy to swap,
+and failures fall back to the offline text (`AlertOutboxPublisherWorker.cs:238`).
 
 **Fan-out without a backplane.** Each Web API replica uses its own Kafka group so every replica
 sees the full stream for its local SignalR clients (`src/Industrial.Web.Api/Program.cs:209`). The
@@ -146,12 +147,13 @@ The bullet-by-bullet question list is in [Interview.md](Interview.md); short ans
    detector's output was "correct" for its window; the window was polluted.
 3. **Why median/MAD in the advisor?** The history contains earlier faults. Mean and standard
    deviation are dragged by one 245 or -999; the median and MAD are not.
-4. **What if Gemini is slow or down?** The anomaly row and its outbox row are already committed.
-   The publisher gives the advisor 10 s, then writes the offline diagnosis prefixed with
+4. **What if the AI is slow or down?** The anomaly row and its outbox row are already committed.
+   The publisher gives the advisor 20 s, then writes the offline diagnosis prefixed with
    "AI unavailable" and increments a failure metric. The alert is still published.
-5. **How do you avoid the LLM making things up?** It receives computed evidence (robust z, p-value,
-   oil pressure, recent temperatures, the rule-based pattern) and is told to use only that and to
-   call out a sensor fault. The offline advisor gives a deterministic answer to compare against.
+5. **How do you avoid the LLM making things up?** It is told to use only the evidence it is
+   sent, and code checks it: any number in its cause or evidence that is not in the data gets one
+   retry, then the answer is thrown away (`check_grounded`). That catches invented readings, not
+   a wrong conclusion drawn from real ones. The offline advisor gives a deterministic answer to compare against.
 6. **Effectively-once with Kafka?** At-least-once delivery into an idempotent sink: a unique
    `MessageId` index, offsets committed only after the write, and dashboard dedupe for alert
    duplicates from the outbox.

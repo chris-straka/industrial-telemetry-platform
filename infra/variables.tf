@@ -84,7 +84,6 @@ variable "external_secret" {
     enabled                               = bool
     secret_store_name                     = string
     secret_store_kind                     = string
-    gemini_api_key_remote_key             = string
     postgres_connection_string_remote_key = string
     postgres_password_remote_key          = string
   })
@@ -93,11 +92,10 @@ variable "external_secret" {
     condition = !var.external_secret.enabled || alltrue([
       length(trimspace(var.external_secret.secret_store_name)) > 0,
       contains(["SecretStore", "ClusterSecretStore"], var.external_secret.secret_store_kind),
-      length(trimspace(var.external_secret.gemini_api_key_remote_key)) > 0,
       length(trimspace(var.external_secret.postgres_connection_string_remote_key)) > 0,
       length(trimspace(var.external_secret.postgres_password_remote_key)) > 0,
     ])
-    error_message = "Enabled external_secret configuration requires a store and all three remote keys."
+    error_message = "Enabled external_secret configuration requires a store and both remote keys."
   }
 }
 

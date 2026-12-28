@@ -36,7 +36,6 @@ external_secret = {
   enabled                               = true
   secret_store_name                     = "aws-secretsmanager"
   secret_store_kind                     = "ClusterSecretStore"
-  gemini_api_key_remote_key             = "industrial-platform/prod/gemini-api-key"
   postgres_connection_string_remote_key = "industrial-platform/prod/postgres-connection-string"
   postgres_password_remote_key          = "industrial-platform/prod/postgres-password"
 }

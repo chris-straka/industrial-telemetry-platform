@@ -56,7 +56,7 @@ public sealed class WorkerMetrics : IDisposable
         AiFailures = _meter.CreateCounter<long>(
             "worker.ai.failures",
             unit: "{call}",
-            description: "Gemini calls that failed or timed out, leaving the alert without advice."
+            description: "AI diagnoses that failed or timed out, leaving the alert with the offline text."
         );
 
         AlertFailures = _meter.CreateCounter<long>(

@@ -53,7 +53,10 @@ public sealed class RuleBasedDiagnosisAdvisor : IDiagnosisAdvisor
         if (!ModelEngine.IsPlausible(evidence.EngineTemperature))
             return new DiagnosisAnalysis(DiagnosisPattern.SensorFault, 0, null, null, lowOil);
 
-        var baseline = evidence.RecentTemperatures.Where(ModelEngine.IsPlausible).ToArray();
+        var baseline = evidence
+            .Recent.Select(r => r.EngineTemperature)
+            .Where(ModelEngine.IsPlausible)
+            .ToArray();
         if (baseline.Length < MinimumBaseline)
         {
             return new DiagnosisAnalysis(

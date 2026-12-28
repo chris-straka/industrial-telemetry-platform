@@ -1,0 +1,23 @@
+[project]
+name = "diagnosis-advisor"
+version = "0.1.0"
+description = "Explains one flagged telemetry reading with LangChain and an OpenAI-compatible model."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.169.1",
+    "langchain-core>=1.9.7",
+    "langchain-deepseek>=1.2.1",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100

@@ -5,9 +5,10 @@ namespace Industrial.Diagnostics.Worker.Features.Diagnostics.Advice;
 /// anomaly row committed, so an advisor explains the same evidence the detector decided on.
 /// </summary>
 /// <remarks>
-/// <c>RecentTemperatures</c> holds the equipment's readings before this one, oldest first, at most
+/// <c>Recent</c> holds the equipment's readings before this one, oldest first, at most
 /// <see cref="RecentWindow"/> long. Earlier faults are included on purpose; the analysis uses
-/// robust statistics so they do not drag the baseline.
+/// robust statistics so they do not drag the baseline. <c>Fleet</c> holds the latest reading of each
+/// other machine around the same time, which separates one bad machine from a shared cause.
 /// </remarks>
 public sealed record DiagnosisEvidence(
     string EquipmentId,
@@ -17,12 +18,29 @@ public sealed record DiagnosisEvidence(
     double? DetectorScore,
     double? DetectorPValue,
     int? DetectorHistoryCount,
-    IReadOnlyList<double> RecentTemperatures
+    IReadOnlyList<ContextReading> Recent,
+    IReadOnlyList<ContextReading> Fleet,
+    int AnomaliesLast24Hours
 )
 {
     /// <summary>How many earlier readings the baseline looks at.</summary>
     public const int RecentWindow = 20;
+
+    /// <summary>How far back another machine's reading still counts as "at the same time".</summary>
+    public static readonly TimeSpan FleetWindow = TimeSpan.FromMinutes(2);
+
+    /// <summary>The most other machines described to an advisor.</summary>
+    public const int FleetLimit = 20;
 }
+
+/// <summary>An earlier or neighboring reading, timed relative to the anomalous one.</summary>
+public sealed record ContextReading(
+    string EquipmentId,
+    double SecondsBefore,
+    double EngineTemperature,
+    double? OilPressure,
+    bool IsAnomaly
+);
 
 /// <summary>The failure pattern a reading matches, in the order the rules test them.</summary>
 public enum DiagnosisPattern

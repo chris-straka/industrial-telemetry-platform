@@ -169,6 +169,20 @@ services:
       retries: 3
       start_period: 5s
 
+  # LangChain in front of an OpenAI-compatible model. Only the worker talks to it, so it has no
+  # published port, and it starts only with the "ai" profile.
+  diagnosis-advisor:
+    image: diagnosis-advisor
+    profiles: [ai]
+    build:
+      context: src/diagnosis-advisor
+    environment:
+      - LLM_BASE_URL=${LLM_BASE_URL:-https://api.deepseek.com}
+      - LLM_MODEL=${LLM_MODEL:-deepseek-chat}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
   diagnostics-worker:
     image: diagnostics-worker
     build:
@@ -187,11 +201,10 @@ services:
       - Outbox__MaxBackoffSeconds=30
       - Outbox__PublishedRetentionHours=168
       - Outbox__MaintenanceIntervalSeconds=30
-      # Offline (default) writes a deterministic rule-based diagnosis. Set DIAGNOSIS_PROVIDER=Gemini
-      # and GEMINI_API_KEY in .env to opt into the LLM; failures fall back to the offline text.
+      # Offline (default) writes a deterministic rule-based diagnosis. See .env.example to have the
+      # diagnosis-advisor service write it instead; failures fall back to the offline text.
       - Diagnosis__Provider=${DIAGNOSIS_PROVIDER:-Offline}
-      - Gemini__ApiKey=${GEMINI_API_KEY:-}
-      - Gemini__Model=gemini-flash-lite-latest
+      - DiagnosisService__BaseUrl=http://diagnosis-advisor:8090/
       - Kafka__BootstrapServers=kafka:9092
       - Kafka__UseTls=true
       - Kafka__SslCaLocation=/kafka-tls/ca.crt

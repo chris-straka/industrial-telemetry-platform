@@ -10,7 +10,7 @@ projects:
   - id: telemetry
     name: "IoT Telemetry & Anomaly Detection Platform"
     context: "Personal Project"
-    stack: ".NET 10, Kafka, ML.NET, Postgres, SQLite, Angular, Docker"
+    stack: ".NET 10, Kafka, ML.NET, LangChain, Python, Postgres, SQLite, Angular, Docker"
     bullets:
       # lead: unique to this repo and measured
       - id: detector-gate
@@ -18,7 +18,7 @@ projects:
         text: "Built per-machine online anomaly detection with ML.NET IID spike detectors over Kafka telemetry; replaying the sensor fault model exposed 0/704 overheat recall from dropout sentinels polluting the p-value window, and a physical range gate raised it to 703/704 with 0/4,192 false positives."
       - id: ai-diagnosis
         track: both
-        text: "Added evidence-grounded AI diagnosis for every anomaly: an offline robust-statistics advisor (median/MAD baseline, trend and low-oil rules) by default and an opt-in Gemini advisor fed the same computed evidence, falling back to the offline text so an LLM outage never blocks an alert."
+        text: "Added AI diagnosis for every fault with LangChain and DeepSeek, comparing temperature, oil pressure, other machines, and past faults, and checking the numbers it cites against the data; built-in rules take over if the AI is down."
       - id: edge-buffer
         track: swe
         text: "Engineered an edge gateway with a durable SQLite WAL buffer (synchronous=FULL) that rides out total cloud outages, sheds overflow with HTTP 429 + Retry-After, and deletes a reading only after the cloud names its ID accepted or rejected."

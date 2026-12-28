@@ -20,7 +20,7 @@ flowchart LR
   I -->|telemetry-events| K[(Kafka)]
   K --> D["Diagnostics worker<br/>range gate + IID spike detector"]
   D -->|"reading + outbox<br/>one transaction"| P[(Postgres)]
-  P --> A["Diagnosis advisor<br/>offline rules / Gemini opt-in"]
+  P --> A["Diagnosis advisor<br/>offline rules / LangChain opt-in"]
   A -->|telemetry-alerts| K
   K --> W["Web API<br/>SignalR"]
   W --> UI["Angular dashboard"]
@@ -47,15 +47,20 @@ cloud down and watch the edge buffer absorb the outage.
 
 Diagnosis is offline by default: a deterministic rule-based advisor reads the anomaly row and
 the machine's previous 20 readings, computes a robust baseline (median/MAD), and names the
-pattern (sensor fault, sudden spike, rising trend, drop, or low-oil overheat). To use Gemini
-instead, copy `.env.example` to `.env` and set `DIAGNOSIS_PROVIDER=Gemini` and `GEMINI_API_KEY`.
-The Gemini prompt carries the same computed evidence, and a failed or slow call falls back to
-the offline text.
+pattern (sensor fault, sudden spike, rising trend, drop, or low-oil overheat).
+
+An AI model can write it instead: copy `.env.example` to `.env` and fill it in. That starts
+`src/diagnosis-advisor`, a small Python service using LangChain with DeepSeek or any
+OpenAI-compatible model. It also sees the machine's oil pressure history, what the other machines
+read at the same moment, and earlier faults that day. It returns a cause, its confidence, the
+evidence, and three steps. A cause or evidence line with a number that is not in the data is
+rejected, and a rejected, failed, or slow answer falls back to the offline text.
 
 # Build and test
 
 ```sh
-dotnet build IndustrialPlatform.slnx && dotnet test IndustrialPlatform.slnx     # 73 tests
+dotnet build IndustrialPlatform.slnx && dotnet test IndustrialPlatform.slnx     # 76 tests
+(cd src/diagnosis-advisor && uv run pytest)                                      # 3 tests
 cd src/Industrial.Web.Dashboard && npm ci && npm run lint && npm test && npm run build  # 54 tests
 ./scripts/e2e.sh                                                                 # needs Docker
 ```
@@ -73,7 +78,8 @@ builds were running on the machine.
 | Detector on the emulator's fault model (8 devices x 700 readings, seeded, warm-up excluded) | overheats 703/704, dropouts 544/544, false positives 0/4192 | `dotnet test tests/Industrial.Diagnostics.Tests -c Release --filter DetectorQualityTests --logger "console;verbosity=detailed"` |
 | Same replay before the range gate | overheats **0/704**: each -999 dropout in the p-value window hid every real overheat | same replay, run before commit `6bb7c0a` added the gate |
 | Detector throughput, in-process | ~106K inspections/s (median of 5 runs, range 68K-114K) | same test |
-| Test suites | 73 .NET + 54 Angular, all passing | commands above |
+| AI diagnosis on 10 made-up faults, 3 runs each (DeepSeek V4.1 Flash) | right 28/30, median 5.7 s; the offline rules get 7/10. The prompt was written against these cases, so this shows it works, not how often it is right | `cd src/diagnosis-advisor && uv run python -m evals.run` |
+| Test suites | 76 .NET + 3 Python + 54 Angular, all passing | commands above |
 | Dashboard initial bundle | 533 kB raw / 121 kB transferred | `npm run build` |
 
 Not measured in this pass: end-to-end throughput and Kafka-to-dashboard latency, because Docker

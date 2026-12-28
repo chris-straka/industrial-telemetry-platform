@@ -990,7 +990,7 @@
         "type": "prometheus",
         "uid": "prometheus_ds"
       },
-      "description": "Model detections, optional Gemini enrichment failures, and dashboard relay failures.",
+      "description": "Model detections, optional AI diagnosis failures, and dashboard relay failures.",
       "fieldConfig": {
         "defaults": {
           "color": {
