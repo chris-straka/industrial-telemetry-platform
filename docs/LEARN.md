@@ -1,6 +1,6 @@
 # Trace one reading
 
-Start with [the detector replay](../README.md#detector-replay). For the longer walkthrough, follow a single `MessageId` through the system. The sensor owns the ID and event time. Every other component preserves both.
+Follow a single `MessageId` through the [pipeline](../README.md#architecture). The sensor assigns the ID and event time. Every other component preserves both, even when the gateway retries an upload after an outage.
 
 ## Follow the write path
 

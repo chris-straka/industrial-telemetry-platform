@@ -1,20 +1,24 @@
-# Select two or three bullets for the role. The detector results come from make replay.
-# See docs/Interview.md for demo steps, limitations and follow-up questions.
+# Lead with the first three bullets. Swap in a role-specific example below as needed.
+# See docs/Interview.md for the outage demo and the sensor fault debugging story.
 projects:
   - id: telemetry
     name: "IoT Telemetry & Anomaly Detection Platform"
     context: "Personal Project"
-    stack: ".NET 10, Kafka, ML.NET, SQLite, PostgreSQL, Angular, Docker"
+    stack: ".NET 10, gRPC, Kafka, PostgreSQL, ML.NET, SQLite, Angular, SignalR"
     bullets:
+      - id: arch
+        track: both
+        text: "Built a .NET telemetry pipeline with gRPC and Kafka, using a unique PostgreSQL index on message IDs to prevent retries from duplicating readings."
       - id: detector-gate
         track: swe
-        text: "Detected simulated overheating with a separate ML.NET baseline for each machine, and kept failed probe readings out of those baselines so they cannot hide a real fault."
+        text: "Implemented per-machine baselines in ML.NET and streamed alerts for simulated overheating and sensor faults to an Angular dashboard via SignalR."
       - id: edge-buffer
         track: swe
-        text: "Built a SQLite gateway that buffers up to 500,000 sensor readings during outages, retries unconfirmed uploads and quarantines invalid records without blocking the queue."
+        text: "Designed a SQLite gateway to buffer up to 500,000 readings during outages, retry unconfirmed uploads and isolate rejected records."
+      # Role-specific alternatives
       - id: outbox
         track: swe
-        text: "Used unique message IDs to keep one PostgreSQL row per reading across Kafka retries and a transactional outbox to save each anomaly with its pending alert."
+        text: "Implemented a transactional outbox in PostgreSQL so the worker can resume publishing pending alerts to Kafka after a crash."
       - id: ai-diagnosis
         track: both
         text: "Added optional LangChain diagnosis using machine and fleet history, checked numerical claims against the supplied evidence and provided a local fallback when the model timed out."

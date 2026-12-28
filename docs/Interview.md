@@ -2,27 +2,30 @@
 
 ## The short version
 
-> I built a telemetry pipeline for simulated machines that can lose their connection to the cloud.
-> The gateway commits each accepted reading to SQLite, then retries delivery by message ID.
-> The most surprising failure came from the detector. A broken probe reported −999 °C, which
-> distorted the statistics enough to hide every simulated overheat. I separated sensor faults
-> from plausible temperatures and replayed the same data. Detection went from zero to 703 of
-> 704 overheats with no false alerts on 4,192 normal readings.
-
-Use the numbers together with the qualifier **seeded simulation**. The experiment measures the detector. It says nothing about factory accuracy, end-to-end latency or the correctness of a suggested diagnosis.
+> I built a .NET pipeline that keeps collecting readings from simulated machines during cloud
+> outages. The gateway saves each reading to SQLite before acknowledging it. If an upload times
+> out, the gateway retries with the same message ID. Kafka can deliver a reading twice, so I
+> made that ID unique in PostgreSQL. An ML.NET worker tracks each machine's normal temperature,
+> and the dashboard distinguishes overheating from a failed sensor.
 
 ## A five-minute demo
 
 | Time | Show | Explain |
 | --- | --- | --- |
-| Before the call | Run `make replay` once to restore dependencies. For the live demo start [Compose](../README.md#outage-demo) and wait for readings. | Keep the local rule-based advisor selected. No API key is needed. |
-| 0–1 min | Run `make replay` again. Compare the control and gated overheat counts. | Both runs use the same artifact, devices and input values. Only the treatment of implausible samples differs. |
-| 1–2 min | In the [dashboard](http://localhost:5173), hide a device. Find a probe fault and a high-temperature alert. | The chart hides a line while the alerts stay visible. A sensor fault breaks the line instead of stretching the scale. |
-| 2–3 min | Run `make chaos-cloud-down`, wait 15 seconds and run `make queue`. | Ingestion is stopped. The gateway still accepts readings. A connected browser can become stale. |
-| 3–4 min | Run `make chaos-gateway-kill`. Once the gateway is ready, repeat `make queue`. | This restarts the container with its volume intact. The depth can increase as new readings arrive. |
-| 4–5 min | Run `make chaos-cloud-up` and `make verify`. | Explain the drain checks and the sequence numbers the audit can see. Never promise that every sample was acquired and persisted. |
+| Before the call | Start [Compose](../README.md#outage-demo) and wait for readings. Run `make replay` once to restore dependencies for the optional debugging example. | Keep the local rule-based advisor selected. No API key is needed. |
+| 0–1 min | Open the [dashboard](http://localhost:5173) and run `make queue`. | Trace one reading from the sensor to SQLite, Kafka and PostgreSQL. Point out where the gateway acknowledges it. |
+| 1–2 min | Run `make chaos-cloud-down`, wait 15 seconds and run `make queue` again. | Ingestion is stopped. The gateway still accepts readings even as the chart stops updating. |
+| 2–3 min | Run `make chaos-gateway-kill`. Once the gateway is ready, repeat `make queue`. | The container restarted with its volume intact. The backlog should still be there. New readings can increase the count. |
+| 3–4 min | Run `make chaos-cloud-up` and watch the queue drain. | Explain how the gateway retries unconfirmed IDs and how PostgreSQL handles a redelivery. |
+| 4–5 min | Run `make verify`. While it runs, show a probe fault and a temperature spike on the dashboard. | The audit pauses sensors and checks for duplicate IDs and visible sequence gaps. It cannot count samples that never left a device. |
 
 If Docker is unavailable, use the [replay test](../tests/Industrial.Diagnostics.Tests/DetectorQualityTests.cs), [mixed batch test](../tests/Industrial.Ingestion.Tests/TelemetryServiceTests.cs) and [dashboard preview](dashboard.png). These let you demonstrate the code paths without implying that you ran a live outage.
+
+## Debugging example for a follow-up question
+
+**Why did the detector miss an obvious spike?** A simulated probe reported −999 °C when it failed. Feeding those values into the rolling baseline distorted it enough to hide even a 245 °C spike. I classified out-of-range readings as sensor faults and kept them out of the baseline, including when the worker rebuilt its history after a restart.
+
+Run `make replay` to compare both paths on the same seeded simulation. With failed probes in the baseline, the detector missed all 704 overheats. With those readings excluded, it caught 703 and flagged none of the 4,192 normal readings. The [experiment](ML/MLOps.md) isolates one failure mode. It leaves performance on real equipment open.
 
 ## Questions worth rehearsing
 
