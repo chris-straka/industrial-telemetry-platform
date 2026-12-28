@@ -1,22 +1,24 @@
 using System.ComponentModel.DataAnnotations;
 
-using Industrial.Ingestion.Api.Configuration;
+using Industrial.Shared;
 
 namespace Industrial.Ingestion.Tests;
 
-public sealed class KafkaOptionsValidationTests
+public sealed class KafkaClientOptionsValidationTests
 {
     [Fact]
     public void Tls_without_a_client_identity_is_rejected_before_any_broker_call()
     {
         var options = ValidTlsOptions();
+        options.SslCaLocation = " ";
         options.SslCertificateLocation = string.Empty;
         options.SslKeyLocation = string.Empty;
 
         var results = Validate(options);
 
-        Assert.Contains(results, r => r.MemberNames.Contains(nameof(KafkaOptions.SslCertificateLocation)));
-        Assert.Contains(results, r => r.MemberNames.Contains(nameof(KafkaOptions.SslKeyLocation)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(KafkaClientOptions.SslCaLocation)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(KafkaClientOptions.SslCertificateLocation)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(KafkaClientOptions.SslKeyLocation)));
     }
 
     [Fact]
@@ -37,7 +39,7 @@ public sealed class KafkaOptionsValidationTests
         Assert.Empty(Validate(options));
     }
 
-    private static KafkaOptions ValidTlsOptions() =>
+    private static KafkaClientOptions ValidTlsOptions() =>
         new()
         {
             BootstrapServers = "kafka:9092",
@@ -49,7 +51,7 @@ public sealed class KafkaOptionsValidationTests
             ReadinessTimeoutSeconds = 3,
         };
 
-    private static List<ValidationResult> Validate(KafkaOptions options)
+    private static List<ValidationResult> Validate(KafkaClientOptions options)
     {
         var results = new List<ValidationResult>();
         Validator.TryValidateObject(options, new ValidationContext(options), results, true);

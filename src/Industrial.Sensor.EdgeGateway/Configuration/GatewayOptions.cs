@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using Industrial.Shared;
+
 namespace Industrial.Sensor.EdgeGateway.Configuration;
 
 public class CloudOptions
@@ -132,7 +134,7 @@ public class UploaderOptions
     public const string Section = "Uploader";
 
     // Field bounds make 1,000 readings comfortably smaller than gRPC's default 4 MiB limit.
-    [Range(1, 1_000)]
+    [Range(1, TelemetryContract.MaxBatchSize)]
     public int BatchSize { get; set; }
 
     [Range(1, 60_000)]

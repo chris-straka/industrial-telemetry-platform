@@ -38,16 +38,20 @@ public sealed class TelemetryReadingValidatorTests
         Assert.False(_validator.Validate(reading).IsValid);
     }
 
-    [Fact]
-    public void Current_response_field_numbers_are_frozen()
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(99, false)]
+    [InlineData(100, true)]
+    public void Timestamps_must_survive_conversion_to_a_non_default_instant(int nanos, bool valid)
     {
-        var proto = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "telemetry.proto"));
+        var reading = ValidReading();
+        reading.OccurredAt = Timestamp.FromDateTimeOffset(DateTimeOffset.MinValue);
+        reading.OccurredAt.Nanos = nanos;
 
-        Assert.Matches(@"accepted_message_ids\s*=\s*2\s*;", proto);
-        Assert.Matches(@"rejected_message_ids\s*=\s*3\s*;", proto);
+        Assert.Equal(valid, _validator.Validate(reading).IsValid);
     }
 
-    private static TelemetryReading ValidReading() =>
+    internal static TelemetryReading ValidReading() =>
         new()
         {
             MessageId = Guid.CreateVersion7().ToString("D"),

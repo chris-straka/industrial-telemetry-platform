@@ -1,3 +1,5 @@
+using Industrial.Shared;
+
 namespace Industrial.Sensor.EdgeGateway.Features.Buffer;
 
 /// <summary>
@@ -5,23 +7,16 @@ namespace Industrial.Sensor.EdgeGateway.Features.Buffer;
 /// </summary>
 public static class TelemetryAdmissionValidator
 {
-    public const int MaxEquipmentIdLength = 64;
-
     public static string? Validate(TelemetryDto reading, out string canonicalMessageId)
     {
         canonicalMessageId = string.Empty;
 
-        if (!Guid.TryParseExact(reading.MessageId, "D", out var parsedMessageId))
+        if (!TelemetryContract.TryParseMessageId(reading.MessageId, out var parsedMessageId))
             return "message_id_must_be_a_guid";
 
         canonicalMessageId = parsedMessageId.ToString("D");
 
-        if (
-            string.IsNullOrWhiteSpace(reading.EquipmentId)
-            || reading.EquipmentId.Length > MaxEquipmentIdLength
-            || reading.EquipmentId != reading.EquipmentId.Trim()
-            || !reading.EquipmentId.All(IsEquipmentIdCharacter)
-        )
+        if (!TelemetryContract.IsEquipmentId(reading.EquipmentId))
             return "equipment_id_is_invalid";
 
         if (reading.SequenceNumber <= 0)
@@ -31,17 +26,11 @@ public static class TelemetryAdmissionValidator
             return "occurred_at_is_required";
 
         if (
-            !IsSupportedMeasurement(reading.EngineTemperature)
-            || !IsSupportedMeasurement(reading.OilPressure)
+            !TelemetryContract.IsSupportedMeasurement(reading.EngineTemperature)
+            || !TelemetryContract.IsSupportedMeasurement(reading.OilPressure)
         )
             return "measurements_are_invalid";
 
         return null;
     }
-
-    private static bool IsEquipmentIdCharacter(char value) =>
-        char.IsAsciiLetterOrDigit(value) || value is '-' or '_' or '.' or ':';
-
-    private static bool IsSupportedMeasurement(double value) =>
-        double.IsFinite(value) && Math.Abs(value) <= float.MaxValue;
 }

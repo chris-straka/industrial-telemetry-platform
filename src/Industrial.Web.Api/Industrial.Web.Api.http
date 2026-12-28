@@ -1,6 +1,7 @@
-@Industrial.Web.Api_HostAddress = http://localhost:5127
+### Compose publishes the SignalR relay on port 5090. Use 5127 for the local http profile.
+@WebHostAddr = http://localhost:5090
 
-GET {{Industrial.Web.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+GET {{WebHostAddr}}/health
 
-###
+### Both topics and an active consumer assignment are required
+GET {{WebHostAddr}}/health/ready

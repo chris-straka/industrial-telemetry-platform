@@ -49,8 +49,8 @@ builder
     .ValidateDataAnnotations()
     .ValidateOnStart();
 builder
-    .Services.AddOptions<KafkaOptions>()
-    .Bind(builder.Configuration.GetSection(KafkaOptions.Section))
+    .Services.AddOptions<KafkaClientOptions>()
+    .Bind(builder.Configuration.GetSection(KafkaClientOptions.Section))
     .ValidateDataAnnotations()
     .ValidateOnStart();
 builder
@@ -60,7 +60,7 @@ builder
     .ValidateOnStart();
 
 var otel = builder.Configuration.GetSection(OTelOptions.Section).Get<OTelOptions>()!;
-var kafka = builder.Configuration.GetSection(KafkaOptions.Section).Get<KafkaOptions>()!;
+var kafka = builder.Configuration.GetSection(KafkaClientOptions.Section).Get<KafkaClientOptions>()!;
 var transportSecurity =
     builder.Configuration.GetSection(TransportSecurityOptions.Section)
         .Get<TransportSecurityOptions>() ?? new TransportSecurityOptions();
@@ -148,7 +148,6 @@ builder.Services.AddSingleton(sp =>
         // A mistyped topic fails delivery and leaves the gateway row retryable instead of
         // silently creating a topic no consumer reads.
         AllowAutoCreateTopics = false,
-        // MetadataMaxAgeMs = 5000,
     };
 
     // <string, string> uses Kafka's built-in UTF-8 serializers.
@@ -159,7 +158,7 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton<IAdminClient>(sp =>
 {
-    var options = sp.GetRequiredService<IOptions<KafkaOptions>>().Value;
+    var options = sp.GetRequiredService<IOptions<KafkaClientOptions>>().Value;
     return new AdminClientBuilder(
         new AdminClientConfig
         {
@@ -178,7 +177,7 @@ builder
         "kafka-events-topic",
         failureStatus: HealthStatus.Unhealthy,
         tags: ["ready"],
-        timeout: TimeSpan.FromSeconds(KafkaOptions.MaximumReadinessTimeoutSeconds + 1)
+        timeout: TimeSpan.FromSeconds(KafkaClientOptions.MaximumReadinessTimeoutSeconds + 1)
     );
 
 builder.Services.AddGrpc();

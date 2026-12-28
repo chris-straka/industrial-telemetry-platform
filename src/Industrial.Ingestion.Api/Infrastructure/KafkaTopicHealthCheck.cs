@@ -1,6 +1,6 @@
 using Confluent.Kafka;
 
-using Industrial.Ingestion.Api.Configuration;
+using Industrial.Shared;
 
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -12,7 +12,7 @@ namespace Industrial.Ingestion.Api.Infrastructure;
 /// </summary>
 public sealed class KafkaTopicHealthCheck(
     IAdminClient adminClient,
-    IOptions<KafkaOptions> kafkaOptions
+    IOptions<KafkaClientOptions> kafkaOptions
 ) : IHealthCheck
 {
     public Task<HealthCheckResult> CheckHealthAsync(

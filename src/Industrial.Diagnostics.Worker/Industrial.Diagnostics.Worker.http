@@ -1,6 +1,7 @@
-@WorkerHostAddr= http://localhost:5265
+### Worker launched with the local http profile. Compose exposes these only inside its network.
+@WorkerHostAddr = http://localhost:5265
 
-GET {{WorkerHostAddr}}/weatherforecast/
-Accept: application/json
+GET {{WorkerHostAddr}}/health
 
-###
+### Checks Kafka assignment, topics and Postgres
+GET {{WorkerHostAddr}}/health/ready

@@ -4,6 +4,8 @@ using FluentValidation;
 
 using Google.Protobuf.WellKnownTypes;
 
+using Industrial.Shared;
+
 namespace Industrial.Ingestion.Api.Features.Ingestion;
 
 /// <summary>
@@ -15,9 +17,6 @@ namespace Industrial.Ingestion.Api.Features.Ingestion;
 /// </remarks>
 public class TelemetryReadingValidator : AbstractValidator<TelemetryReading>
 {
-    private const int MaxEquipmentIdLength = 64;
-    private const int MaxTraceParentLength = 128;
-
     private static readonly long MinSeconds = Timestamp
         .FromDateTimeOffset(DateTimeOffset.MinValue)
         .Seconds;
@@ -32,56 +31,50 @@ public class TelemetryReadingValidator : AbstractValidator<TelemetryReading>
     {
         // Downstream hops, including the Postgres unique index, deduplicate on this ID.
         RuleFor(x => x.MessageId)
-            .NotEmpty()
-            .MaximumLength(36)
-            .Must(id => Guid.TryParseExact(id, "D", out _))
+            .Must(id => TelemetryContract.TryParseMessageId(id, out _))
             .WithMessage("MessageId must use the canonical GUID format.");
 
         // Becomes the Kafka message key, which selects the partition.
         RuleFor(x => x.EquipmentId)
-            .NotEmpty()
-            .MaximumLength(MaxEquipmentIdLength)
-            .Matches("^[A-Za-z0-9._:-]+$")
-            .Must(id => id is null || id == id.Trim())
-            .WithMessage("EquipmentId cannot have leading or trailing whitespace.");
+            .Must(TelemetryContract.IsEquipmentId)
+            .WithMessage("EquipmentId must contain 1 to 64 ASCII letters, digits or . _ : -.");
 
         // Sensors count from 1, so 0 means the field was missing.
         RuleFor(x => x.SequenceNumber).GreaterThan(0);
 
         RuleFor(x => x.EngineTemperature)
-            .Must(IsSupportedMeasurement)
+            .Must(TelemetryContract.IsSupportedMeasurement)
             .WithMessage("EngineTemperature is non-finite or outside the detector's numeric range.");
 
         RuleFor(x => x.OilPressure)
-            .Must(IsSupportedMeasurement)
+            .Must(TelemetryContract.IsSupportedMeasurement)
             .WithMessage("OilPressure is non-finite or outside the supported numeric range.");
 
         RuleFor(x => x.OccurredAt)
             .NotNull()
-            .Must(IsRepresentable)
-            .WithMessage("OccurredAt is outside the range google.protobuf.Timestamp can hold.");
+            .Must(IsValidEventTime)
+            .WithMessage("OccurredAt must be a valid, non-default timestamp.");
 
         // This becomes a Kafka header. Bounding and parsing it prevents an otherwise valid
         // reading from becoming an oversized or malformed downstream message.
         RuleFor(x => x.Traceparent)
-            .MaximumLength(MaxTraceParentLength)
+            .MaximumLength(TelemetryContract.MaxTraceParentLength)
             .Must(IsTraceParent)
             .WithMessage("Traceparent is not a valid W3C trace context.");
     }
 
-    // Rejects instants Timestamp cannot hold, such as values from a broken clock.
-    private static bool IsRepresentable(Timestamp? occurredAt) =>
+    // Npgsql receives a DateTimeOffset with 100 ns resolution. Reject values that
+    // would truncate to the default instant and be sent to the DLQ after acceptance.
+    private static bool IsValidEventTime(Timestamp? occurredAt) =>
         occurredAt is null
         || (
             occurredAt.Seconds >= MinSeconds
             && occurredAt.Seconds <= MaxSeconds
             && occurredAt.Nanos is >= 0 and < NanosPerSecond
+            && (occurredAt.Seconds != MinSeconds || occurredAt.Nanos >= 100)
         );
 
     private static bool IsTraceParent(string traceParent) =>
         string.IsNullOrEmpty(traceParent)
         || ActivityContext.TryParse(traceParent, null, isRemote: true, out _);
-
-    private static bool IsSupportedMeasurement(double value) =>
-        double.IsFinite(value) && Math.Abs(value) <= float.MaxValue;
 }

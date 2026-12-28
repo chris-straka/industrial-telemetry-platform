@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,15 +18,29 @@ namespace Industrial.EdgeGateway.Tests;
 public sealed class EndpointRegressionTests
 {
     [Fact]
-    public async Task Liveness_route_resolves_once_and_returns_ok()
+    public async Task Full_buffer_acknowledges_retries_but_sheds_new_ids_without_writing_them()
     {
         await using var connection = await OpenConnectionAsync();
-        await using var app = await CreateAppAsync(connection);
+        await using var app = await CreateAppAsync(connection, maxDepth: 1);
         using var client = CreateClient(app);
+        const string url = "/api/local/telemetry";
+        var reading = new TelemetryDto(
+            Guid.CreateVersion7().ToString("D"), "EQ-1", 1, DateTimeOffset.UtcNow, 90, 45
+        );
+        var next = reading with { MessageId = Guid.CreateVersion7().ToString("D"), SequenceNumber = 2 };
 
-        var response = await client.GetAsync("/health");
+        using var first = await client.PostAsJsonAsync(url, reading);
+        using var retry = await client.PostAsJsonAsync(url, reading);
+        using var overflow = await client.PostAsJsonAsync(url, next);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, overflow.StatusCode);
+        Assert.True(overflow.Headers.RetryAfter?.Delta > TimeSpan.Zero);
+        Assert.Equal(1, app.Services.GetRequiredService<BufferDepth>().Current);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<EdgeDbContext>();
+        Assert.Equal(reading.MessageId, (await db.TelemetryRecords.SingleAsync()).MessageId);
     }
 
     [Fact]
@@ -79,7 +92,7 @@ public sealed class EndpointRegressionTests
         Assert.Equal(0, app.Services.GetRequiredService<BufferDepth>().Current);
     }
 
-    private static async Task<WebApplication> CreateAppAsync(SqliteConnection connection)
+    private static async Task<WebApplication> CreateAppAsync(SqliteConnection connection, int maxDepth = 100)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -91,7 +104,7 @@ public sealed class EndpointRegressionTests
         builder.Services.Configure<BufferOptions>(options =>
         {
             options.Path = "unused.db";
-            options.MaxDepth = 100;
+            options.MaxDepth = maxDepth;
             options.SettledIdRetentionHours = 24;
             options.QuarantineRetentionHours = 168;
             options.QuarantineMaxRows = 100;
@@ -99,7 +112,6 @@ public sealed class EndpointRegressionTests
 
         var app = builder.Build();
         app.MapReceiverEndpoints();
-        app.MapGet("/health", () => Results.Ok());
 
         await using (var scope = app.Services.CreateAsyncScope())
         {

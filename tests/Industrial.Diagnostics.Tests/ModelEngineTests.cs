@@ -40,6 +40,13 @@ public sealed class ModelEngineTests
         Assert.Equal(2, aLoads);
         Assert.Equal(1, bLoads);
         Assert.Equal(3, rebuiltA.HistoryCount);
+
+        // Another partition owner could have advanced either window during a rebalance.
+        engine.Reset();
+        await engine.InspectAsync("EQ-A", 95, LoadA, CancellationToken.None);
+        await engine.InspectAsync("EQ-B", 73, LoadB, CancellationToken.None);
+        Assert.Equal(3, aLoads);
+        Assert.Equal(2, bLoads);
     }
 
     [Fact]

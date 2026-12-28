@@ -2,30 +2,15 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 using Microsoft.ML;
-using Microsoft.ML.Data;
 using Microsoft.ML.Transforms.TimeSeries;
 
 namespace Industrial.Diagnostics.Worker.Features.Diagnostics.ML;
-
-public class TelemetryData
-{
-    [LoadColumn(2)]
-    public float EngineTemperature { get; set; }
-}
-
-public class AnomalyPrediction
-{
-    // IID spike detection always returns [alert, raw score, p-value].
-    [VectorType(3)]
-    public double[] Prediction { get; set; } = default!;
-}
 
 /// <summary>One scored reading plus the provenance persisted beside it.</summary>
 /// <remarks>
 /// <c>Method</c> is <see cref="ModelEngine.IidSpikeMethod"/> when the online detector scored the
 /// reading, or <see cref="ModelEngine.RangeGateMethod"/> when it was physically implausible and
-/// never reached the detector. A range-gated p-value of 0 is a rule's certainty, not a
-/// statistical result.
+/// never reached the detector. The zero in the latter case is a storage sentinel.
 /// </remarks>
 public record MachineHealthResult(
     bool IsAnomaly,
@@ -54,9 +39,9 @@ public record MachineHealthResult(
 /// </remarks>
 public sealed class ModelEngine : IDisposable
 {
-    public const int HistoryLength = 20;
+    public const int HistoryLength = TelemetryData.HistoryLength;
 
-    // An engine-block thermocouple reads roughly -50..400 C. Anything outside is a sensor fault.
+    // Assumed measurement range for the simulated probe, independent of the overheat threshold.
     public const double PlausibleMinCelsius = -50;
     public const double PlausibleMaxCelsius = 400;
 
@@ -89,7 +74,7 @@ public sealed class ModelEngine : IDisposable
     /// </summary>
     public async Task<MachineHealthResult> InspectAsync(
         string equipmentId,
-        float temperature,
+        double temperature,
         Func<CancellationToken, Task<IReadOnlyList<float>>> loadHistory,
         CancellationToken cancellationToken
     )
@@ -125,7 +110,7 @@ public sealed class ModelEngine : IDisposable
             state.LastUsed = Environment.TickCount64;
             var historyCount = state.ObservationCount;
             var prediction = state.Engine.Predict(
-                new TelemetryData { EngineTemperature = temperature }
+                new TelemetryData { EngineTemperature = (float)temperature }
             );
             if (state.ObservationCount < HistoryLength)
                 state.ObservationCount++;
@@ -170,7 +155,9 @@ public sealed class ModelEngine : IDisposable
             _engines.TryRemove(oldest.Key, out _);
     }
 
-    public void Dispose() => _engines.Clear();
+    public void Reset() => _engines.Clear();
+
+    public void Dispose() => Reset();
 
     private sealed class EngineState(
         TimeSeriesPredictionEngine<TelemetryData, AnomalyPrediction> engine,

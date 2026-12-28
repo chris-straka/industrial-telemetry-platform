@@ -4,38 +4,27 @@ using Confluent.Kafka;
 
 using FluentValidation;
 
-using Industrial.Ingestion.Api.Configuration;
 using Industrial.Shared;
 
 using Microsoft.Extensions.Options;
 
 namespace Industrial.Ingestion.Api.Features.Ingestion;
 
-/// <summary>
-/// Debug-only route to push one reading straight into Kafka (see the .http file).
-/// Nothing in production calls it, and a broker outage loses the reading outright.
-/// </summary>
 public class TelemetryValidator : AbstractValidator<TelemetryDto>
 {
     public TelemetryValidator()
     {
-        RuleFor(x => x.EquipmentId)
-            .NotEmpty()
-            .MaximumLength(64)
-            .Matches("^[A-Za-z0-9._:-]+$")
-            .Must(id => id is null || id == id.Trim());
+        RuleFor(x => x.EquipmentId).Must(TelemetryContract.IsEquipmentId);
         RuleFor(x => x.MessageId)
-            .Must(id => id is null || Guid.TryParseExact(id, "D", out _))
+            .Must(id => id is null || TelemetryContract.TryParseMessageId(id, out _))
             .WithMessage("MessageId must use the canonical GUID format.");
-        RuleFor(x => x.EngineTemperature).Must(IsSupportedMeasurement);
-        RuleFor(x => x.OilPressure).Must(IsSupportedMeasurement);
-        RuleFor(x => x.OccurredAt).Must(value => value is null || value != default);
+        RuleFor(x => x.EngineTemperature).Must(TelemetryContract.IsSupportedMeasurement);
+        RuleFor(x => x.OilPressure).Must(TelemetryContract.IsSupportedMeasurement);
+        RuleFor(x => x.OccurredAt).Must(value => value is null || value.Value != default);
     }
-
-    private static bool IsSupportedMeasurement(double value) =>
-        double.IsFinite(value) && Math.Abs(value) <= float.MaxValue;
 }
 
+/// <summary>Development-only producer. This bypasses the durable edge queue.</summary>
 public static class IngestTelemetryEndpoint
 {
     public static void MapDebugTelemetryEndpoint(this IEndpointRouteBuilder app)
@@ -46,7 +35,7 @@ public static class IngestTelemetryEndpoint
                 TelemetryDto request,
                 IValidator<TelemetryDto> validator,
                 IProducer<string, string> kafkaProducer,
-                IOptions<KafkaOptions> kafkaOptions
+                IOptions<KafkaClientOptions> kafkaOptions
             ) =>
             {
                 var validationResult = await validator.ValidateAsync(request);
@@ -70,9 +59,10 @@ public static class IngestTelemetryEndpoint
                     Value = JsonSerializer.Serialize(payload),
                 };
 
-                await kafkaProducer.ProduceAsync(kafkaOptions.Value.EventsTopic, message);
-
-                return Results.Accepted();
+                var delivery = await kafkaProducer.ProduceAsync(kafkaOptions.Value.EventsTopic, message);
+                return delivery.Status == PersistenceStatus.Persisted
+                    ? Results.Accepted()
+                    : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
         );
     }

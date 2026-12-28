@@ -12,7 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Industrial.Ingestion.Api/Industrial.Ingestion.Api.csproj" />
-    <None Include="../../src/Protos/telemetry.proto" Link="telemetry.proto" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

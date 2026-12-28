@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 using Industrial.Sensor.EdgeGateway.Configuration;
 using Industrial.Sensor.EdgeGateway.Infrastructure;
+using Industrial.Shared;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +24,6 @@ public record TelemetryDto(
 
 public static class ReceiveTelemetryEndpoint
 {
-    private const int MaxTraceParentLength = 128;
-
     public static void MapReceiverEndpoints(this IEndpointRouteBuilder app)
     {
         // A static class cannot be the T in ILogger<T>, so create a logger from the singleton
@@ -138,7 +137,7 @@ public static class ReceiveTelemetryEndpoint
                     }
 
                     var traceParent = Activity.Current?.Id;
-                    if (traceParent?.Length > MaxTraceParentLength)
+                    if (traceParent?.Length > TelemetryContract.MaxTraceParentLength)
                         traceParent = null;
 
                     var record = new TelemetryRecord

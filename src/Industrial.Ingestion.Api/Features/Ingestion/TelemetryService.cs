@@ -7,7 +7,6 @@ using FluentValidation;
 
 using Grpc.Core;
 
-using Industrial.Ingestion.Api.Configuration;
 using Industrial.Shared;
 
 using Microsoft.Extensions.Options;
@@ -20,34 +19,45 @@ namespace Industrial.Ingestion.Api.Features.Ingestion;
 public class TelemetryService(
     IProducer<string, string> kafkaProducer,
     IValidator<TelemetryReading> validator,
-    IOptions<KafkaOptions> kafkaOptions,
+    IOptions<KafkaClientOptions> kafkaOptions,
     ILogger<TelemetryService> logger
 ) : TelemetryIngestion.TelemetryIngestionBase
 {
-    private const int MaxBatchSize = 1_000;
     private readonly string _topic = kafkaOptions.Value.EventsTopic;
 
-    public override async Task<TelemetryResponse> UploadTelemetry(
+    public override Task<TelemetryResponse> UploadTelemetry(
         UploadTelemetryRequest request,
         ServerCallContext context
+    ) => PublishBatchAsync(
+        request,
+        validator,
+        (message, token) => kafkaProducer.ProduceAsync(_topic, message, token),
+        logger,
+        context.CancellationToken
+    );
+
+    internal static async Task<TelemetryResponse> PublishBatchAsync(
+        UploadTelemetryRequest request,
+        IValidator<TelemetryReading> validator,
+        Func<Message<string, string>, CancellationToken, Task<DeliveryResult<string, string>>> produce,
+        ILogger logger,
+        CancellationToken cancellationToken
     )
     {
-        if (request.Readings.Count > MaxBatchSize)
+        if (request.Readings.Count > TelemetryContract.MaxBatchSize)
         {
             throw new RpcException(
                 new Status(
                     StatusCode.InvalidArgument,
-                    $"A batch cannot contain more than {MaxBatchSize} readings."
+                    $"A batch cannot contain more than {TelemetryContract.MaxBatchSize} readings."
                 )
             );
         }
 
-        var accepted = new List<string>(request.Readings.Count);
-        var rejected = new List<string>();
+        var response = new TelemetryResponse();
         var inflight = new List<(string MessageId, Task<DeliveryResult<string, string>> Delivery)>(
             request.Readings.Count
         );
-        var undelivered = 0;
         Exception? firstFailure = null;
 
         foreach (var reading in request.Readings)
@@ -63,7 +73,7 @@ public class TelemetryService(
                     string.Join("; ", validation.Errors.Select(e => e.ErrorMessage))
                 );
 
-                rejected.Add(reading.MessageId);
+                response.RejectedMessageIds.Add(reading.MessageId);
                 continue;
             }
 
@@ -96,30 +106,16 @@ public class TelemetryService(
 
                 // Start every produce before awaiting any so librdkafka can batch them into one
                 // broker request.
-                inflight.Add(
-                    (
-                        reading.MessageId,
-                        kafkaProducer.ProduceAsync(_topic, kafkaMsg, context.CancellationToken)
-                    )
-                );
+                inflight.Add((reading.MessageId, produce(kafkaMsg, cancellationToken)));
             }
-            catch (OperationCanceledException)
-                when (context.CancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                // Validation failures are permanent and are the only readings named as rejected.
-                // Producer failures are transient or internal. Leaving this ID unnamed tells the
-                // gateway to keep its durable copy and retry.
-                logger.LogError(
-                    ex,
-                    "Could not queue reading {MessageId} from {EquipmentId}; gateway will retry it.",
-                    reading.MessageId,
-                    reading.EquipmentId
-                );
-                undelivered++;
+                // Local producer errors can occur before we get a delivery task. Leave that ID
+                // unnamed, just as we do for an asynchronous delivery failure.
                 firstFailure ??= ex;
             }
         }
@@ -131,13 +127,12 @@ public class TelemetryService(
                 var result = await delivery;
                 if (result.Status == PersistenceStatus.Persisted)
                 {
-                    accepted.Add(messageId);
+                    response.AcceptedMessageIds.Add(messageId);
                 }
                 else
                 {
                     // PossiblyPersisted is deliberately ambiguous. Naming it accepted would let
                     // the gateway delete its copy without a durable broker acknowledgement.
-                    undelivered++;
                     firstFailure ??= new KafkaException(
                         new Error(
                             ErrorCode.Local_MsgTimedOut,
@@ -146,45 +141,37 @@ public class TelemetryService(
                     );
                 }
             }
-            catch (OperationCanceledException)
-                when (context.CancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                undelivered++;
                 firstFailure ??= ex;
             }
         }
 
-        // One summary line, because an outage fails the whole batch and a line per reading
-        // would bury the log.
-        if (undelivered > 0)
+        // Success describes settlement of the whole batch. The two ID lists are authoritative
+        // even on partial success. One summary avoids a log storm during a broker outage.
+        var accepted = response.AcceptedMessageIds.Count;
+        var rejected = response.RejectedMessageIds.Count;
+        var pending = request.Readings.Count - accepted - rejected;
+        response.Success = pending == 0;
+        if (response.Success)
+        {
+            logger.LogInformation("Batch settled: {Accepted} accepted, {Rejected} rejected.", accepted, rejected);
+        }
+        else
         {
             logger.LogError(
                 firstFailure,
-                "{Undelivered} of {Sent} readings were not durably delivered. Gateway will re-send them.",
-                undelivered,
-                request.Readings.Count
+                "Batch: {Accepted} accepted, {Rejected} rejected, {Pending} pending gateway retry.",
+                accepted,
+                rejected,
+                pending
             );
         }
 
-        logger.LogInformation(
-            "Batch: accepted {Accepted}, rejected {Rejected} of {Sent} (faulted: {Faulted}).",
-            accepted.Count,
-            rejected.Count,
-            request.Readings.Count,
-            undelivered > 0
-        );
-
-        // Success means every reading was settled as accepted or rejected, not that any was
-        // accepted.
-        return new TelemetryResponse
-        {
-            Success = undelivered == 0,
-            AcceptedMessageIds = { accepted },
-            RejectedMessageIds = { rejected },
-        };
+        return response;
     }
 }

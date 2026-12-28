@@ -17,7 +17,7 @@ public sealed class BufferSettlementStore(
 {
     public const string CloudRejectionCode = "cloud_permanent_rejection";
 
-    // UploadTelemetryResponse names rejected IDs without a per-reading reason or error code, so
+    // TelemetryResponse names rejected IDs without a per-reading reason or error code, so
     // the stored reason states only what the edge actually knows.
     public const string CloudRejectionReason =
         "Ingestion named this MessageId as permanently rejected; the current protocol does not provide a per-reading reason.";

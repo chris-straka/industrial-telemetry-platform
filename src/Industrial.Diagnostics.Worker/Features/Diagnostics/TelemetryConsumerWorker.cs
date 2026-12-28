@@ -59,8 +59,12 @@ public class TelemetryConsumerWorker(
 
         using var consumer = new ConsumerBuilder<string, string>(config)
             .SetPartitionsAssignedHandler((_, partitions) =>
-                readiness.PartitionsAssigned(partitions.Count)
-            )
+            {
+                // Another owner may have scored this equipment while we were unassigned.
+                // Rebuild lazily from committed rows before scoring on the new assignment.
+                modelEngine.Reset();
+                readiness.PartitionsAssigned(partitions.Count);
+            })
             .SetPartitionsRevokedHandler((_, _) => readiness.PartitionsRevoked())
             .SetPartitionsLostHandler((_, _) => readiness.PartitionsRevoked())
             .Build();
@@ -269,7 +273,7 @@ public class TelemetryConsumerWorker(
         {
             result = await modelEngine.InspectAsync(
                 data.EquipmentId,
-                (float)data.EngineTemperature,
+                data.EngineTemperature,
                 async cancellationToken =>
                 {
                     var history = await db
@@ -411,20 +415,15 @@ public class TelemetryConsumerWorker(
             return false;
         }
 
-        if (!Guid.TryParseExact(data.MessageId, "D", out messageId))
+        if (!TelemetryContract.TryParseMessageId(data.MessageId, out messageId))
         {
             reason = "MessageId is not a canonical GUID";
             return false;
         }
 
-        if (
-            string.IsNullOrWhiteSpace(data.EquipmentId)
-            || data.EquipmentId.Length > 64
-            || data.EquipmentId != data.EquipmentId.Trim()
-            || !data.EquipmentId.All(IsEquipmentIdCharacter)
-        )
+        if (!TelemetryContract.IsEquipmentId(data.EquipmentId))
         {
-            reason = "EquipmentId is missing or too long";
+            reason = "EquipmentId is missing, too long or contains invalid characters";
             return false;
         }
 
@@ -441,8 +440,8 @@ public class TelemetryConsumerWorker(
         }
 
         if (
-            !IsSupportedMeasurement(data.EngineTemperature)
-            || !IsSupportedMeasurement(data.OilPressure)
+            !TelemetryContract.IsSupportedMeasurement(data.EngineTemperature)
+            || !TelemetryContract.IsSupportedMeasurement(data.OilPressure)
         )
         {
             reason = "a measurement is non-finite or outside the detector's numeric range";
@@ -459,10 +458,4 @@ public class TelemetryConsumerWorker(
             OccurredAt = data.OccurredAt.ToUniversalTime(),
             ReceivedAt = data.ReceivedAt.ToUniversalTime(),
         };
-
-    private static bool IsSupportedMeasurement(double value) =>
-        double.IsFinite(value) && Math.Abs(value) <= float.MaxValue;
-
-    private static bool IsEquipmentIdCharacter(char value) =>
-        char.IsAsciiLetterOrDigit(value) || value is '-' or '_' or '.' or ':';
 }

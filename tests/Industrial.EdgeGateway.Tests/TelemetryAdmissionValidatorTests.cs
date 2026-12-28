@@ -19,6 +19,7 @@ public sealed class TelemetryAdmissionValidatorTests
     [Theory]
     [InlineData("")]
     [InlineData("not-a-guid")]
+    [InlineData(" 11111111-1111-4111-8111-111111111111 ")]
     [InlineData("00000000000000000000000000000000")]
     public void Noncanonical_message_ids_are_rejected(string messageId)
     {
