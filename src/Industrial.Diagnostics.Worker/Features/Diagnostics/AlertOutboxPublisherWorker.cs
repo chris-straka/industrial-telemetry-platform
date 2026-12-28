@@ -253,7 +253,7 @@ public sealed class AlertOutboxPublisherWorker(
     /// (EquipmentId, OccurredAt), or primary key index. A missing row (pruned or hand-made outbox
     /// entry) still yields evidence from the alert itself.
     /// </summary>
-    internal static async Task<DiagnosisEvidence> LoadEvidenceAsync(
+    private async Task<DiagnosisEvidence> LoadEvidenceAsync(
         AppDbContext db,
         TelemetryAlertEnvelope alert,
         CancellationToken cancellationToken
@@ -270,38 +270,47 @@ public sealed class AlertOutboxPublisherWorker(
             .TelemetryReadings.AsNoTracking()
             .Where(r => r.EquipmentId == alert.EquipmentId && r.OccurredAt < before)
             .OrderByDescending(r => r.OccurredAt)
+            .ThenByDescending(r => r.Id)
             .Take(DiagnosisEvidence.RecentWindow)
             .ToListAsync(cancellationToken);
         recent.Reverse();
 
-        var dayBefore = before.AddDays(-1);
-        var anomaliesLast24Hours = await db.TelemetryReadings.CountAsync(
-            r =>
-                r.EquipmentId == alert.EquipmentId
-                && r.OccurredAt >= dayBefore
-                && r.OccurredAt < before
-                && r.IsAnomaly,
-            cancellationToken
-        );
+        // Only the optional service uses fleet and 24-hour context. Avoid two database
+        // queries and up to 500 extra rows per alert on the default offline path.
+        var anomaliesLast24Hours = 0;
+        IReadOnlyList<ContextReading> fleet = [];
+        if (diagnosisOptions.Value.Provider == DiagnosisProvider.LangChain)
+        {
+            // A very early but representable sensor time must not stall the outbox.
+            var dayBefore = before < DateTimeOffset.MinValue.AddDays(1)
+                ? DateTimeOffset.MinValue
+                : before.AddDays(-1);
+            anomaliesLast24Hours = await db.TelemetryReadings.CountAsync(
+                r =>
+                    r.EquipmentId == alert.EquipmentId
+                    && r.OccurredAt >= dayBefore
+                    && r.OccurredAt < before
+                    && r.IsAnomaly,
+                cancellationToken
+            );
 
-        // Ids are time-ordered, so the newest rows come off the primary key without an index on
-        // OccurredAt alone. After a long backlog none may be near this reading, and the advisor is
-        // then told that no other machine was reporting.
-        var fleetSince = before - DiagnosisEvidence.FleetWindow;
-        var newest = await db
-            .TelemetryReadings.AsNoTracking()
-            .OrderByDescending(r => r.Id)
-            .Take(FleetScanRows)
-            .ToListAsync(cancellationToken);
-        var fleet = newest
-            .Where(r =>
-                r.EquipmentId != alert.EquipmentId
-                && r.OccurredAt <= before
-                && r.OccurredAt > fleetSince
-            )
-            .OrderByDescending(r => r.OccurredAt)
-            .DistinctBy(r => r.EquipmentId)
-            .Take(DiagnosisEvidence.FleetLimit);
+            // Bound the scan by primary key. During backlog recovery there may be no
+            // contemporaneous peers in these rows, so absence supplies no evidence.
+            var newest = await db
+                .TelemetryReadings.AsNoTracking()
+                .OrderByDescending(r => r.Id)
+                .Take(FleetScanRows)
+                .Where(r => r.EquipmentId != alert.EquipmentId && r.OccurredAt <= before)
+                .OrderByDescending(r => r.OccurredAt)
+                .ThenByDescending(r => r.Id)
+                .ToListAsync(cancellationToken);
+            fleet = newest
+                .Where(r => before - r.OccurredAt < DiagnosisEvidence.FleetWindow)
+                .DistinctBy(r => r.EquipmentId)
+                .Take(DiagnosisEvidence.FleetLimit)
+                .Select(Context)
+                .ToArray();
+        }
 
         return new DiagnosisEvidence(
             alert.EquipmentId,
@@ -312,7 +321,7 @@ public sealed class AlertOutboxPublisherWorker(
             reading?.DetectorPValue,
             reading?.DetectorHistoryCount,
             [.. recent.Select(Context)],
-            [.. fleet.Select(Context)],
+            fleet,
             anomaliesLast24Hours
         );
 

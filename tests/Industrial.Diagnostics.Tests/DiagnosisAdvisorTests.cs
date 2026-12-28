@@ -43,6 +43,8 @@ public sealed class DiagnosisAdvisorTests
         Assert.Equal(DiagnosisPattern.SensorFault, analysis.Pattern);
         Assert.Contains("outside the sensor's physical range", text);
         Assert.Contains("sensor or wiring fault", text);
+        Assert.DoesNotContain("p-value", text);
+        Assert.Null(LangChainDiagnosisAdvisor.BuildRequest(Evidence(-999), analysis).DetectorPValue);
     }
 
     [Fact]
@@ -139,6 +141,7 @@ public sealed class DiagnosisAdvisorTests
     [InlineData(HttpStatusCode.BadGateway, "{}")]
     [InlineData(HttpStatusCode.OK, "{}")]
     [InlineData(HttpStatusCode.OK, """{"cause":"x","evidence":["y"],"steps":["only one"]}""")]
+    [InlineData(HttpStatusCode.OK, """{"confidence":"high","cause":"x","evidence":["y"],"steps":["a"," ","c"]}""")]
     public async Task Unusable_answers_throw_so_the_offline_text_is_used(
         HttpStatusCode status,
         string body
@@ -146,7 +149,10 @@ public sealed class DiagnosisAdvisorTests
     {
         var service = new StubService(status, body);
 
-        await Assert.ThrowsAnyAsync<Exception>(() =>
+        var expected = status == HttpStatusCode.OK
+            ? typeof(InvalidOperationException)
+            : typeof(HttpRequestException);
+        await Assert.ThrowsAsync(expected, () =>
             service.Advisor.DiagnoseAsync(Evidence(245), CancellationToken.None)
         );
     }

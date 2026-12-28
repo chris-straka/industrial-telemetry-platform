@@ -110,7 +110,8 @@ public sealed class RuleBasedDiagnosisAdvisor : IDiagnosisAdvisor
         }
 
         finding.Append('.');
-        if (evidence.DetectorPValue is { } pValue)
+        // A range fault bypasses ML.NET. The stored zero is not a statistical observation.
+        if (analysis.Pattern != DiagnosisPattern.SensorFault && evidence.DetectorPValue is { } pValue)
             finding.Append(CultureInfo.InvariantCulture, $" Detector p-value {pValue:F4}.");
         if (evidence.OilPressure is { } oil)
             finding.Append(CultureInfo.InvariantCulture, $" Oil pressure {oil:F1}.");

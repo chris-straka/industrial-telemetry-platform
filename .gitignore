@@ -68,3 +68,9 @@ AI.md
 
 # Host-exported development TLS material (see `make certs`)
 certs/
+
+# Local Python advisor environment and test runs
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

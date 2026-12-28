@@ -31,7 +31,10 @@ public sealed class LangChainDiagnosisAdvisor(HttpClient http) : IDiagnosisAdvis
         var answer = await response.Content.ReadFromJsonAsync<Answer>(cancellationToken);
         if (
             answer is not { Evidence.Count: > 0, Steps.Count: StepCount }
+            || answer.Confidence is not ("low" or "medium" or "high")
             || string.IsNullOrWhiteSpace(answer.Cause)
+            || answer.Evidence.Any(string.IsNullOrWhiteSpace)
+            || answer.Steps.Any(string.IsNullOrWhiteSpace)
         )
         {
             throw new InvalidOperationException("The diagnosis service returned an incomplete answer.");
@@ -44,7 +47,7 @@ public sealed class LangChainDiagnosisAdvisor(HttpClient http) : IDiagnosisAdvis
             evidence.EquipmentId,
             evidence.EngineTemperature,
             evidence.OilPressure,
-            evidence.DetectorPValue,
+            analysis.Pattern == DiagnosisPattern.SensorFault ? null : evidence.DetectorPValue,
             analysis.Pattern.ToString(),
             analysis.BaselineMedian,
             analysis.RobustZ,
