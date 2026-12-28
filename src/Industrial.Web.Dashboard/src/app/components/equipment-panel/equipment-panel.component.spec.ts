@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { summarizeEquipment } from '../../lib/equipment';
-import { makeEvent } from '../../lib/equipment.spec';
+import { makeEvent } from '../../lib/telemetry.fixture';
 import { EquipmentPanelComponent } from './equipment-panel.component';
 
 beforeEach(() => {
@@ -69,11 +69,11 @@ describe('EquipmentPanelComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    component.form.controls.filter.setValue('EQ-2');
-    fixture.detectChanges();
-    expect(component.rows().map((r) => r.equipmentId)).toEqual(['EQ-2']);
     const onSpy = vi.fn();
     component.toggle.subscribe(onSpy);
+    component.filter.setValue('EQ-2');
+    fixture.detectChanges();
+    expect(component.rows().map((r) => r.equipmentId)).toEqual(['EQ-2']);
     expect(onSpy).not.toHaveBeenCalled();
   });
 });

@@ -24,12 +24,16 @@ import { TelemetryService } from './services/telemetry.service';
   template: `
     <div class="dashboard">
       <header class="dashboard-header">
-        <h1>Industrial Control Panel</h1>
+        <h1>Equipment telemetry</h1>
         <app-status-badge [status]="status()" [lastMessageAt]="lastMessageAt()" />
       </header>
       <div class="grid">
         <section>
-          <app-telemetry-chart [data]="visibleEvents()" />
+          @if (events().length && !visibleEvents().length) {
+            <p class="empty">Select a machine in Fleet to show its readings.</p>
+          } @else {
+            <app-telemetry-chart [data]="visibleEvents()" />
+          }
           <app-equipment-panel
             [summaries]="summaries()"
             [hidden]="hiddenEquipment()"
@@ -55,22 +59,33 @@ import { TelemetryService } from './services/telemetry.service';
         justify-content: space-between;
         gap: 16px;
         flex-wrap: wrap;
-        margin-bottom: 20px;
+        margin-bottom: 24px;
       }
       .dashboard-header h1 {
         margin: 0;
         font-size: 1.4rem;
       }
+      section, aside {
+        background: white;
+        border-radius: 12px;
+        border: 1px solid #dce3eb;
+        padding: 20px;
+        min-width: 0;
+      }
+      app-telemetry-chart { display: block; margin-bottom: 24px; }
       .grid {
         display: grid;
-        grid-template-columns: 2fr 1fr;
+        grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
         gap: 24px;
         align-items: start;
       }
+      @media (max-width: 560px) {
+        .dashboard { padding: 12px; }
+        section, aside { padding: 12px; }
+        .dashboard-header h1 { font-size: 1.15rem; }
+      }
       @media (max-width: 900px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
+        .grid { grid-template-columns: minmax(0, 1fr); }
       }
     `,
   ],
@@ -90,9 +105,7 @@ export class AppComponent implements OnDestroy {
   private readonly alertIdOrder: string[] = [];
 
   private readonly connection = this.telemetry.connect(this.config.apiUrl);
-  private readonly liveStatus = toSignal(this.connection.status$, { initialValue: 'connecting' as const });
-
-  readonly status = computed(() => this.liveStatus());
+  readonly status = toSignal(this.connection.status$, { initialValue: 'connecting' as const });
 
   // The filter hides chart lines only. Alerts stay global so unticking a noisy
   // device can never silently hide its anomalies.

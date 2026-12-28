@@ -1,77 +1,43 @@
-import { ChangeDetectionStrategy, Component, Input, computed, signal } from '@angular/core';
-import { MatTableModule } from '@angular/material/table';
-import type { TelemetryAlert } from '../../models/telemetry';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { isPlausibleTemperature, type TelemetryAlert } from '../../models/telemetry';
 
-export const ALERT_COLUMNS = ['when', 'equipment', 'advice'] as const;
-
-export interface AlertRow {
-  id: string;
-  when: string;
-  equipment: string;
-  temperature: number;
-  diagnostics: string;
-}
-
-export function toAlertRows(alerts: TelemetryAlert[]): AlertRow[] {
-  return alerts.map((alert) => ({
-    id: alert.MessageId,
-    when: new Date(alert.OccurredAt).toLocaleTimeString(),
-    equipment: alert.EquipmentId,
-    temperature: alert.EngineTemperature,
-    diagnostics: alert.Diagnostics,
-  }));
-}
-
-/** Global anomaly feed. Never filtered by the equipment visibility toggles. */
+/** Global anomaly feed. The equipment filter affects only the chart. */
 @Component({
   selector: 'app-alerts-list',
   standalone: true,
-  imports: [MatTableModule],
+  imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <table mat-table [dataSource]="rows()" class="alerts">
-      <caption>
-        Anomaly Alerts
-      </caption>
-      <ng-container matColumnDef="when">
-        <th mat-header-cell *matHeaderCellDef>When</th>
-        <td mat-cell *matCellDef="let row">{{ row.when }}</td>
-      </ng-container>
-      <ng-container matColumnDef="equipment">
-        <th mat-header-cell *matHeaderCellDef>Equipment</th>
-        <td mat-cell *matCellDef="let row">{{ row.equipment }}</td>
-      </ng-container>
-      <ng-container matColumnDef="advice">
-        <th mat-header-cell *matHeaderCellDef>AI Advice</th>
-        <td mat-cell *matCellDef="let row">{{ row.diagnostics }}</td>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
-      <tr class="mat-row" *matNoDataRow>
-        <td class="mat-cell empty" [attr.colspan]="columns.length">No alerts yet.</td>
-      </tr>
-    </table>
+    <h2>Recent alerts</h2>
+    @for (alert of alerts; track alert.MessageId) {
+      <article>
+        <header>
+          <strong>{{ alert.EquipmentId }}</strong>
+          @if (plausible(alert.EngineTemperature)) {
+            <span>{{ alert.EngineTemperature.toFixed(1) }} °C</span>
+          } @else {
+            <span class="fault">Sensor fault</span>
+          }
+          <time [attr.datetime]="alert.OccurredAt">{{ alert.OccurredAt | date:'HH:mm:ss' }}</time>
+        </header>
+        <p>{{ alert.Diagnostics }}</p>
+      </article>
+    } @empty {
+      <p class="empty">No alerts yet.</p>
+    }
   `,
-  styles: [
-    `
-      table.alerts {
-        width: 100%;
-      }
-      .empty {
-        text-align: center;
-        opacity: 0.7;
-      }
-    `,
-  ],
+  styles: [`
+    h2 { margin: 0 0 12px; font-size: 1rem; }
+    article { padding: 16px 0; border-top: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+    header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    span { padding: 3px 8px; font-size: 0.8rem; border-radius: 5px; color: #902408; background: #ffebe2; }
+    .fault { color: #774700; background: #fff2cd; }
+    time { margin-left: auto; font-size: 0.8rem; color: #526479; font-variant-numeric: tabular-nums; }
+    p { font-size: 0.9rem; color: #384860; margin: 8px 0 0; line-height: 1.5; }
+  `],
 })
 export class AlertsListComponent {
-  private readonly alertsSignal = signal<TelemetryAlert[]>([]);
-  readonly columns = [...ALERT_COLUMNS];
-
-  @Input()
-  set alerts(value: TelemetryAlert[]) {
-    this.alertsSignal.set(value);
-  }
-
-  readonly rows = computed(() => toAlertRows(this.alertsSignal()));
+  @Input() alerts: TelemetryAlert[] = [];
+  readonly plausible = isPlausibleTemperature;
 }

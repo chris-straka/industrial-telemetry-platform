@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makeEvent } from '../../lib/equipment.spec';
+import { makeEvent } from '../../lib/telemetry.fixture';
 import {
   TelemetryChartComponent,
   groupSeries,
@@ -13,11 +13,11 @@ beforeEach(() => {
 });
 
 describe('groupSeries', () => {
-  it('keeps one series per machine in arrival order', () => {
+  it('keeps one series per machine in event-time order', () => {
     const series = groupSeries([
-      makeEvent('EQ-1', 1, 90),
-      makeEvent('EQ-2', 1, 80),
       makeEvent('EQ-1', 2, 91),
+      makeEvent('EQ-2', 1, 80),
+      makeEvent('EQ-1', 1, 90),
     ]);
     expect(series.map((s) => s.equipmentId)).toEqual(['EQ-1', 'EQ-2']);
     expect(series[0].points).toHaveLength(2);
@@ -36,7 +36,18 @@ describe('layoutChart', () => {
     const geometry = layoutChart(groupSeries([makeEvent('EQ-1', 1, 90)]));
     expect(geometry).not.toBeNull();
     expect(geometry!.paths).toHaveLength(1);
-    expect(geometry!.paths[0].d).toMatch(/^M-?\d+\.\d+,-?\d+\.\d+$/);
+    expect(geometry!.paths[0].d).toBe('M320.0,120.0l0,0');
+  });
+
+  it('breaks the path at a probe fault without flattening the temperature scale', () => {
+    const chart = layoutChart(groupSeries([
+      makeEvent('EQ-1', 1, 85), makeEvent('EQ-1', 2, -999), makeEvent('EQ-1', 3, 245),
+    ]))!;
+    expect(chart.faults).toBe(1);
+    expect(chart.minTemp).toBe(85);
+    expect(chart.maxTemp).toBe(245);
+    expect(chart.paths[0].d.match(/M/g)).toHaveLength(2);
+    expect(layoutChart(groupSeries([makeEvent('EQ-1', 2, -999)]))).toBeNull();
   });
 
   it('scales two series into the viewBox', () => {
@@ -46,6 +57,8 @@ describe('layoutChart', () => {
     expect(geometry!.paths).toHaveLength(2);
     expect(geometry!.minTemp).toBe(80);
     expect(geometry!.maxTemp).toBe(100);
+    const filtered = layoutChart(groupSeries([makeEvent('EQ-2', 2, 100)]));
+    expect(filtered!.paths[0].color).toBe(geometry!.paths[1].color);
   });
 });
 

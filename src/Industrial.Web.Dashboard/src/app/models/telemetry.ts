@@ -65,3 +65,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
+
+// Mirror the worker's physical range. Keep faults in the stream and the alert feed,
+// but never scale a temperature chart to a missing-probe sentinel.
+export function isPlausibleTemperature(celsius: number): boolean {
+  return celsius >= -50 && celsius <= 400;
+}

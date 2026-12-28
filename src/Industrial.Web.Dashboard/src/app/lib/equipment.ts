@@ -5,9 +5,7 @@ export interface EquipmentSummary {
   count: number;
   lastTemperature: number;
   lastSequence: number;
-  // Number of sequence jumps larger than 1. The sensor emulator is best-effort
-  // and drops samples under pressure, so a gap is expected loss, not proof of
-  // a pipeline break; surfacing it here keeps that loss visible on the wall.
+  // Count forward jumps in event-time order. A lower sequence can mark a restart.
   gaps: number;
 }
 
@@ -21,7 +19,9 @@ export function summarizeEquipment(events: TelemetryEvent[]): EquipmentSummary[]
 
   const summaries: EquipmentSummary[] = [];
   for (const [equipmentId, readings] of byEquipment) {
-    const ordered = [...readings].sort((a, b) => a.SequenceNumber - b.SequenceNumber);
+    const ordered = readings.sort((a, b) =>
+      Date.parse(a.OccurredAt) - Date.parse(b.OccurredAt) || a.SequenceNumber - b.SequenceNumber,
+    );
     let gaps = 0;
     for (let i = 1; i < ordered.length; i++) {
       if (ordered[i].SequenceNumber - ordered[i - 1].SequenceNumber > 1) gaps++;

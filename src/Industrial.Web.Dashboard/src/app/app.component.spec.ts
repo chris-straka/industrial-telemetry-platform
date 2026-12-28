@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { appConfig } from './app.config';
 import { AppComponent } from './app.component';
 import type { ConnectionStatus, TelemetryAlert, TelemetryEvent } from './models/telemetry';
 import { AppConfigService } from './services/app-config.service';
@@ -39,8 +40,9 @@ describe('AppComponent', () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
+        ...appConfig.providers,
         { provide: TelemetryService, useValue: { connect } },
-        { provide: AppConfigService, useValue: { apiUrl: 'http://localhost:5090' } },
+        { provide: AppConfigService, useValue: { load: async () => {}, apiUrl: 'http://localhost:5090' } },
       ],
     });
     const fixture = TestBed.createComponent(AppComponent);
@@ -52,7 +54,7 @@ describe('AppComponent', () => {
   it('connects with the configured API origin', async () => {
     const { connect, fixture } = await setup();
     expect(connect).toHaveBeenCalledWith('http://localhost:5090');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Industrial Control Panel');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Equipment telemetry');
     fixture.destroy();
   });
 
@@ -94,6 +96,10 @@ describe('AppComponent', () => {
     expect(component.visibleEvents().map((e) => e.EquipmentId)).toEqual(['EQ-1']);
     expect(component.alerts().map((a) => a.EquipmentId)).toEqual(['EQ-2']);
 
+    component.toggleEquipment('EQ-1');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Select a machine');
+    component.toggleEquipment('EQ-1');
     component.toggleEquipment('EQ-2');
     expect(component.visibleEvents()).toHaveLength(2);
     fixture.destroy();

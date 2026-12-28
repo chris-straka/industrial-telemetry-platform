@@ -1,5 +1,12 @@
 @import '@angular/material/prebuilt-themes/azure-blue.css';
 
+html {
+  --mat-sys-plain-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mat-sys-brand-font: var(--mat-sys-plain-font);
+  --mat-sys-surface: white;
+  --mat-sys-outline-variant: #dce3eb;
+}
+
 html,
 body {
   margin: 0;
@@ -7,8 +14,8 @@ body {
 }
 
 body {
-  font-family: Roboto, 'Helvetica Neue', sans-serif;
-  background: var(--mat-sys-surface, #faf9fd);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f3f6fa;
   color: var(--mat-sys-on-surface, #1a1b1e);
 }
 

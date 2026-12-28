@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeEquipment } from './equipment';
-import type { TelemetryEvent } from '../models/telemetry';
-
-export function makeEvent(equipmentId: string, sequence: number, temp = 90): TelemetryEvent {
-  return {
-    MessageId: `${equipmentId}-${sequence}`,
-    EquipmentId: equipmentId,
-    SequenceNumber: sequence,
-    OccurredAt: new Date(Date.UTC(2026, 0, 1, 0, 0, sequence)).toISOString(),
-    ReceivedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, sequence)).toISOString(),
-    EngineTemperature: temp,
-    OilPressure: 40,
-  };
-}
+import { makeEvent } from './telemetry.fixture';
 
 describe('summarizeEquipment', () => {
   it('returns one row per device sorted by id', () => {
@@ -38,7 +26,11 @@ describe('summarizeEquipment', () => {
     expect(summaries[0].gaps).toBe(2);
   });
 
-  it('returns an empty list when nothing arrived yet', () => {
-    expect(summarizeEquipment([])).toEqual([]);
+  it('shows the newest reading when the emulator resets its counter', () => {
+    const restart = { ...makeEvent('EQ-1', 1, 80), OccurredAt: '2026-01-01T00:01:00Z' };
+    const [device] = summarizeEquipment([restart, makeEvent('EQ-1', 50, 245)]);
+    expect(device.lastTemperature).toBe(80);
+    expect(device.lastSequence).toBe(1);
+    expect(device.gaps).toBe(0);
   });
 });

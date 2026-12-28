@@ -26,7 +26,7 @@ export interface TelemetryConnection {
  * topics verbatim: `telemetry_events` / `telemetry_alerts` arrive as JSON
  * strings, one Hub method call per Kafka record.
  *
- * Connection policy mirrors the old hook: unbounded reconnect with capped
+ * The client reconnects indefinitely with capped
  * backoff, because automatic reconnect only kicks in after the first
  * successful start and the dashboard must survive the Compose race where the
  * browser loads before Web.Api finishes starting.
@@ -84,7 +84,6 @@ export class TelemetryService {
     // loop covers the common Compose race where the browser loads before
     // Web.Api has finished starting.
     const start = async (): Promise<void> => {
-      status.next('connecting');
       try {
         await connection.start();
         retryDelayMs = 1_000;
@@ -106,6 +105,9 @@ export class TelemetryService {
       disconnect: () => {
         disposed = true;
         if (retryTimer !== undefined) clearTimeout(retryTimer);
+        events.complete();
+        alerts.complete();
+        status.complete();
         void connection.stop();
       },
     };

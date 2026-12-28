@@ -1,41 +1,27 @@
-# Industrial Web Dashboard (Angular)
+# Equipment telemetry dashboard
 
-Live telemetry wall for the IndustrialPlatform pipeline:
-`sensor emulator -> edge gateway -> ingestion API -> Kafka -> diagnostics/Postgres -> SignalR dashboard`.
-
-## Stack
-
-- Angular 22 CLI (`@angular/build` application builder), standalone OnPush components, signals
-  (`signal`/`computed`/`toSignal`) for view state
-- RxJS `TelemetryService` over the SignalR `/telemetryHub` stream
-  (`telemetry_events` / `telemetry_alerts`, JSON string per Kafka record)
-- Angular Material tables for the fleet and anomaly feeds
-- Reactive forms for the equipment visibility filter
-- `vitest` specs colocated with each source file (`*.spec.ts`)
-
-## Develop
+Angular 22 displays a live SignalR stream from the [Web API](../Industrial.Web.Api/Program.cs). The [platform demo](../../README.md#outage-demo) starts both services. To work on the UI separately, use Node 24 and provide the API origin when it runs on another port.
 
 ```sh
 npm ci
-npm run dev        # ng serve on http://localhost:5173, API via VITE_API_URL
+VITE_API_URL=http://localhost:5090 npm run dev
 ```
 
-`VITE_API_URL` (e.g. `http://localhost:5090`) is copied into the served
-`assets/app-config.json` by `scripts/sync-app-config.mjs` before serve/build.
-Without it the dashboard uses `window.location.origin`.
+Open [localhost:5173](http://localhost:5173). The build and dev scripts write the API origin to `assets/app-config.json`. An empty origin uses the page origin. Both application and tests use zoneless change detection.
 
-## Verify
+## Reading the dashboard
+
+- The chart shows up to 200 recent events across all machines, sorted by sensor time within each series. Out-of-range temperatures break the line. Filtering the fleet table does not suppress alerts.
+- The table shows readings and sequence jumps in the visible time window. A restart can reset the sequence. A gap alone cannot locate the loss.
+- The ten most recent alerts appear in delivery order, newest first. Recent ID windows suppress replays independently for readings and alerts.
+- The connection retries startup and reconnects with capped backoff. The status turns stale when connected without readings or alerts for more than ten seconds. Reconnecting does not fetch history.
+
+## Checks
 
 ```sh
-npm test            # vitest specs
-npm run build       # Angular production build into dist/
-npm run lint        # eslint
+npm run lint
+npm test
+npm run build
 ```
 
-## Behavior notes
-
-- `MessageId` dedupe is bounded (2,000 events / 500 alerts): Kafka and the
-  alert outbox are at-least-once, so replays must not double-draw.
-- Unticking equipment hides chart lines only; alerts stay global.
-- Charts plot the sensor clock (`OccurredAt`), not arrival time.
-- Sequence gaps are expected sensor-side loss, surfaced per device.
+The production build goes to `dist/browser`. For a manual smoke test, use the same API origin for `npm run build`, serve that directory with `python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/browser` and check the live status, equipment toggles and alert feed. Stop the dev server first.
