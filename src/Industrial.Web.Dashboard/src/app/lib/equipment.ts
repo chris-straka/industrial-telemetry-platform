@@ -40,7 +40,7 @@ export function summarizeEquipment(events: TelemetryEvent[]): EquipmentSummary[]
   return summaries;
 }
 
-// EQ-0 becomes "Site 1 engine". The daily report's display_name does the same.
+// EQ-0 becomes "Site 1 engine".
 export function equipmentName(equipmentId: string): string {
   const match = /^EQ-(\d+)$/.exec(equipmentId);
   return match ? `Site ${Number(match[1]) + 1} engine` : equipmentId;

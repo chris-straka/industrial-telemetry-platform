@@ -100,7 +100,6 @@ entry when implementation changes its premise.
 | `Industrial.Ingestion.Api` | validates gRPC batches and produces `telemetry-events` |
 | `Industrial.Diagnostics.Worker` | Kafka consumer, range gate + online IID detection, Postgres, offline or AI diagnosis, alert outbox |
 | `diagnosis-advisor` | optional Python service: LangChain diagnosis with checked evidence |
-| `daily-report` | Python service: emails a per-machine SQL summary of the previous day, read-only database role |
 | `Industrial.Web.Api` | per-instance Kafka broadcast subscription and SignalR relay |
 | `Industrial.Web.Dashboard` | Angular 22 live dashboard (signals, Material) with bounded `MessageId` dedupe |
 | `Industrial.Data.ML` | builds the IID detector configuration/schema artifact |

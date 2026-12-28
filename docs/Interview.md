@@ -65,10 +65,6 @@ A simple high threshold could solve this synthetic benchmark. The useful enginee
 
 Detection finishes and commits first. Local rules use the median, median absolute deviation, oil pressure and trend. The optional advisor also receives neighboring-machine context and earlier faults. It checks numbers cited in causes and evidence, retries an unsupported answer once and falls back on failure or timeout. A real number can still support a wrong explanation. These are hypotheses for an operator. [Advisor tests](../src/diagnosis-advisor/tests/test_advisor.py)
 
-### How does the daily report tell a dead sensor from a lost connection?
-
-It compares two clocks. Each reading carries the time the sensor took it and the time the cloud received it. SQL's `LEAD` finds gaps between readings on the sensor's clock, so a gap over a minute means the machine was silent. A reading that arrived more than a minute after it was taken came through an outage and counts as late. The report runs under a database role that can only `SELECT`. While a site is still offline the two cases look the same, so that day has to be run again after the queue drains. [Query](../src/daily-report/report/daily.sql)
-
 ### Why a Kafka group per Web API instance?
 
 Each instance owns its SignalR connections. A shared group would divide partitions across servers, leaving local browsers with partial streams. Separate groups increase broker traffic as replicas grow. A backplane and a replay API would address fan-out cost and missed updates during disconnects separately.

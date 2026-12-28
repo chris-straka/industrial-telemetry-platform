@@ -1,10 +1,10 @@
 # IoT Telemetry & Anomaly Detection
 
-This .NET 10 pipeline collects readings from simulated machines during cloud outages. A SQLite gateway buffers readings locally and retries uploads over gRPC when connectivity returns. An ML.NET worker consumes readings from Kafka to detect temperature spikes on each machine. The web API streams readings and alerts to an Angular dashboard over SignalR. A Python and SQL job emails a summary of each day the next morning.
+This .NET 10 pipeline collects readings from simulated machines during cloud outages. A SQLite gateway buffers readings locally and retries uploads over gRPC when connectivity returns. An ML.NET worker consumes readings from Kafka to detect temperature spikes on each machine. The web API streams readings and alerts to an Angular dashboard over SignalR.
 
 **What if an upload succeeds but the reply gets lost?** The gateway retries with the same message ID. Kafka can deliver both copies, but a unique PostgreSQL index keeps one row per ID. The worker saves an anomaly and its pending alert in the same transaction so another worker can resume publication after a crash.
 
-[Architecture](#architecture) · [Run the outage demo](#outage-demo) · [See the daily report](#daily-report) · [Try the detector without Docker](#detector-replay) · [Trace a reading](docs/LEARN.md) · [Interview walkthrough](docs/Interview.md)
+[Architecture](#architecture) · [Run the outage demo](#outage-demo) · [Try the detector without Docker](#detector-replay) · [Trace a reading](docs/LEARN.md) · [Interview walkthrough](docs/Interview.md)
 
 ![Four simulated machines on the Angular dashboard, with a temperature chart, probe faults and recent alerts](docs/dashboard.png)
 
@@ -20,7 +20,6 @@ flowchart LR
   E --> D[Diagnostics]
   D -->|One transaction| P[(PostgreSQL + outbox)]
   D -->|Malformed records| Q[(Kafka dead letters)]
-  P -->|Read-only SQL| R[Daily report email]
   P --> A[Outbox publisher]
   A -. Optional advice .-> L[LangChain service]
   A --> K[(Kafka alerts)]
@@ -72,23 +71,6 @@ If interrupted, run `make chaos-cloud-up` before resuming. To stop the expanded 
 
 In [Grafana](http://localhost:3000), watch queue depth and oldest message age. The initial local login is `admin` / `admin`. [The audit](scripts/verify.sh) checks the edge queue, consumer lag, pending alerts, a nonempty database and duplicate IDs. It can report gaps between observed sequence numbers. Only the sensor knows whether its final sample ever left the device.
 
-## Daily report
-
-![Daily report email putting a machine that went silent first, then one that overheated nine times](docs/daily-report.png)
-
-_Made from the [sample day](src/daily-report/tests/sample_day.py) the tests use._
-
-Every morning the [report](src/daily-report/report/daily.sql) covers the day before: how long each machine was online, its temperature alerts, bad sensor readings and silent periods. The machine to check first goes on top, and a CSV is attached. A machine that sent nothing still gets a row if it reported in the past week.
-
-Silence is measured on the sensor's clock. Readings the gateway saved during an outage count as late, never as missing. If a site is still cut off when the report goes out, run that day again once its queue drains.
-
-```sh
-make report                                                      # Email today so far
-docker compose run --rm daily-report send --date 2026-12-27     # Email any other day
-```
-
-Read it in the [local inbox](http://localhost:8025). Nothing leaves your computer. Set `REPORT_HOUR` and `REPORT_TIMEZONE` in `.env` to change when it runs. If the container is down at that time, the report is skipped, so send that day by hand. The live emulator gives every machine the same fault rate, so its machines look alike in the report.
-
 ## Detector replay
 
 Run from the repository root with the .NET 10 SDK and Make. This experiment runs locally without Docker, a database or an API key.
@@ -119,7 +101,6 @@ dotnet format IndustrialPlatform.slnx --no-restore --verify-no-changes
 dotnet ef migrations has-pending-model-changes --project src/Industrial.Diagnostics.Worker --no-build
 (cd src/Industrial.Web.Dashboard && npm ci && npm run lint && npm test && npm run build)
 (cd src/diagnosis-advisor && uv sync --frozen && uv run ruff check . && uv run ruff format --check . && uv run pytest)
-(cd src/daily-report && uv sync --frozen && uv run ruff check . && uv run ruff format --check . && TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres uv run pytest)   # Any Postgres. Uses temporary tables
 docker compose config --quiet
 ./scripts/e2e.sh          # Requires a running Docker daemon
 ```
@@ -128,6 +109,6 @@ The [isolated Compose suite](scripts/e2e.sh) uses its own project and volumes. I
 
 ## Operations and limitations
 
-- **Local endpoints** include the [dashboard](http://localhost:5173), [Web API readiness](http://localhost:5090/health/ready), [ingestion readiness](http://localhost:5089/health/ready), [queue](http://localhost:5272/buffer), [quarantine](http://localhost:5272/buffer/quarantine?limit=10), [Kafka UI](http://localhost:8080) and [alert and report inbox](http://localhost:8025).
+- **Local endpoints** include the [dashboard](http://localhost:5173), [Web API readiness](http://localhost:5090/health/ready), [ingestion readiness](http://localhost:5089/health/ready), [queue](http://localhost:5272/buffer), [quarantine](http://localhost:5272/buffer/quarantine?limit=10), [Kafka UI](http://localhost:8080) and [alert inbox](http://localhost:8025).
 - **Trust boundaries** use per-device certificates on port 5273, an allowlisted gateway certificate on gRPC port 5091, Kafka workload certificates and ACLs, and verified PostgreSQL TLS. The local CA, single broker, shared development credentials and unauthenticated observability traffic constrain the demo. See [security](docs/Security.md) and [rotation](docs/CA-lifecycle.md).
 - **Supported environment** is Docker Compose. Helm and Terraform are prototypes. See [open work](TODO.md), [Kafka delivery](docs/Kafka.md), [SQLite durability](docs/DB/SQLite.md) and [alert tuning](docs/Alert-tuning.md).

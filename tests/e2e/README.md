@@ -6,7 +6,7 @@ Run from anywhere in the repository:
 ./scripts/e2e.sh
 ```
 
-The harness builds four application images, starts only its own isolated Compose project, and
+The harness builds three application images, starts only its own isolated Compose project, and
 checks these reliability seams:
 
 1. ingestion's TLS endpoint refuses clients without an allowlisted gateway certificate;
@@ -28,9 +28,8 @@ checks these reliability seams:
    certificate cannot speak for another equipment ID;
 11. Postgres serves TLS, rejects plaintext TCP, holds a worker SSL connection from a
    non-superuser role;
-12. the Kafka broker rejects an SSL client that presents no certificate;
-13. the Kafka authorizer denies a produce from the read-only UI identity; and
-14. the daily report reads Postgres through a `SELECT`-only role over TLS and reaches the inbox.
+12. the Kafka broker rejects an SSL client that presents no certificate; and
+13. the Kafka authorizer denies a produce from the read-only UI identity.
 
 Docker with the Compose plugin must be running. The first run may take several minutes while it
 pulls base images and builds the .NET services. Set `E2E_SKIP_BUILD=1` to reuse previously built E2E

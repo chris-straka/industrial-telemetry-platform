@@ -263,17 +263,6 @@ postgres_rejects_plaintext_tcp() {
     return 0
 }
 
-reporter_can_only_read() {
-    [ "$(query_db "SELECT string_agg(DISTINCT privilege_type, ',') FROM information_schema.role_table_grants WHERE grantee='reporter';" 2>/dev/null || true)" = 'SELECT' ]
-}
-
-inbox_has_daily_report() {
-    # Capture before matching: grep -q can close the pipe early and trip pipefail.
-    inbox="$(compose exec -T edge-gateway curl --fail --silent --max-time 5 \
-        http://mailhog:8025/api/v2/messages 2>/dev/null || true)"
-    printf '%s' "$inbox" | grep -c 'Site 1 engine' >/dev/null
-}
-
 diagnostics_role_is_not_superuser() {
     [ "$(query_db "SELECT rolsuper FROM pg_roles WHERE rolname='diagnostics';" 2>/dev/null || true)" = 'f' ]
 }
@@ -366,7 +355,7 @@ printf 'Compose project: %s\n' "$E2E_PROJECT_NAME"
 
 if [ "${E2E_SKIP_BUILD:-0}" != '1' ]; then
     log 'Building E2E application images'
-    compose build ingestion-api edge-gateway diagnostics-worker daily-report
+    compose build ingestion-api edge-gateway diagnostics-worker
 else
     log 'Reusing existing E2E application images'
 fi
@@ -460,12 +449,6 @@ wait_until 'diagnostics worker TLS connection to Postgres' 30 \
 # without superuser privilege.
 wait_until 'diagnostics role is not a superuser' 30 \
     diagnostics_role_is_not_superuser
-
-log 'Emailing the daily report through the read-only database role'
-compose run --rm -T daily-report send
-wait_until 'report role to be limited to reading' 10 reporter_can_only_read
-wait_until 'daily report naming the test machine to reach the inbox' 30 \
-    inbox_has_daily_report
 
 log 'Stopping Postgres and proving Diagnostics rewinds the consumed record'
 POSTGRES_OUTAGE_STARTED="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
