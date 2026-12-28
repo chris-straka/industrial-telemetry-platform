@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Industrial.Diagnostics.Worker/Industrial.Diagnostics.Worker.csproj" />
-    <None Include="../../src/Industrial.Diagnostics.Worker/model.zip" Link="model.zip" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/Industrial.Sensor.Emulator/TemperatureSimulation.cs" Link="TemperatureSimulation.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,7 @@ help:
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
 
 # .PHONY tells Make these are cmd names, not files on my hard drive
-.PHONY: help fleet dev k8s compose-up up upd down clean train restore test frontend ls migrate db-update db-check db-rows logs infra-up run-api run-worker run-em run-gw infra-validate infra-init infra-plan infra-apply infra-destroy \
+.PHONY: help fleet dev k8s up upd down clean train replay certs certs-check restore test frontend ls migrate db-update db-check db-rows logs infra-up run-api run-worker run-em run-gw infra-validate infra-init infra-plan infra-apply infra-destroy \
 	chaos-cloud-down chaos-cloud-up chaos-gateway-kill queue verify e2e demo-help
 
 dev: ## Tilt dev loop
@@ -26,6 +26,9 @@ down: ## docker compose down
 
 clean: ## docker compose down -v (WIPES all local data, observability history, and dev PKI)
 	docker compose down -v
+
+replay: ## compare gated and ungated detectors on the same seeded fault stream
+	dotnet test tests/Industrial.Diagnostics.Tests -c Release --filter DetectorQualityTests --logger "console;verbosity=detailed"
 
 train: ## rebuild the online IID detector configuration in model.zip
 	dotnet run --project src/Industrial.Data.ML
@@ -70,10 +73,10 @@ db-update: certs ## apply pending EF migrations
 
 # -d DB -c command \dt describe tables
 db-check:
-	docker exec -it industrialplatform-postgres-1 psql -U admin -d industrial_db -c "\dt"
+	docker compose exec postgres psql -U admin -d industrial_db -c "\dt"
 
 db-rows:
-	docker exec -it industrialplatform-postgres-1 psql -U admin -d industrial_db -c "SELECT * FROM \"TelemetryReadings\";"
+	docker compose exec postgres psql -U admin -d industrial_db -c "SELECT * FROM \"TelemetryReadings\";"
 
 logs:
 	docker compose logs -f $(c)
@@ -131,7 +134,7 @@ chaos-gateway-kill: ## restart the gateway mid-outage; the buffer survives
 
 # How deep is the local buffer right now?
 queue: ## current edge buffer depth
-	@curl -s http://localhost:5272/buffer | python3 -m json.tool
+	@curl -fsS http://127.0.0.1:5272/buffer | python3 -m json.tool
 
 # Quiesces and later restores any running sensor containers so the queue, Kafka lag, and outbox
 # checks describe one stable snapshot instead of racing newly generated readings.

@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 
+using Industrial.Diagnostics.Worker.Features.Diagnostics.ML;
+
 using Microsoft.ML;
-using Microsoft.ML.Data;
-using Microsoft.ML.Transforms.TimeSeries;
 
 // CallerFilePath resolves to this source file, so the output path ignores the working directory.
 string GetSourceDir([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
@@ -27,38 +27,10 @@ var pipeline = mlContext.Transforms.DetectIidSpike(
     outputColumnName: nameof(AnomalyPrediction.Prediction),
     inputColumnName: nameof(TelemetryData.EngineTemperature),
     confidence: 90.0,
-    pvalueHistoryLength: 20
+    pvalueHistoryLength: TelemetryData.HistoryLength
 );
 
 var model = pipeline.Fit(schemaData);
 
 mlContext.Model.Save(model, schemaData.Schema, modelPath);
-Console.WriteLine($"✅ Model saved to: {modelPath}");
-
-Console.WriteLine("\n--- Testing Model Locally ---");
-var predictionEngine = model.CreateTimeSeriesEngine<TelemetryData, AnomalyPrediction>(mlContext);
-
-// Fill the p-value history with in-range readings before the two checks below.
-for (int i = 0; i < 50; i++)
-{
-    float normalWithNoise = 85.0f + (float)(Random.Shared.NextDouble() * 15);
-    predictionEngine.Predict(new TelemetryData { EngineTemperature = normalWithNoise });
-}
-
-var normalResult = predictionEngine.Predict(new TelemetryData { EngineTemperature = 92.0f });
-Console.WriteLine($"Normal temp (92.0) -> Is Anomaly? {normalResult.Prediction[0] == 1}");
-
-var spikeResult = predictionEngine.Predict(new TelemetryData { EngineTemperature = 250.0f });
-Console.WriteLine($"Spike temp (250.0) -> Is Anomaly? {spikeResult.Prediction[0] == 1}");
-
-public class TelemetryData
-{
-    [LoadColumn(2)]
-    public float EngineTemperature { get; set; }
-}
-
-public class AnomalyPrediction
-{
-    [VectorType(3)]
-    public double[] Prediction { get; set; } = default!;
-}
+Console.WriteLine($"Saved detector configuration to {modelPath}");

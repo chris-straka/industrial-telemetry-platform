@@ -55,7 +55,7 @@ ORDER BY "EquipmentId", run_number;
 \echo 'Tail loss after the last observed sequence cannot be inferred without an origin-side run total.'
 
 \echo ''
-\echo '== end-to-end lag (ReceivedAt - OccurredAt) =='
+\echo '== sensor-to-ingestion lag (ReceivedAt - OccurredAt) =='
 -- Flat in steady state. A mountain across the outage, because readings kept their
 -- ORIGINAL event time while they sat in the edge buffer. If this were near zero
 -- after an outage it would mean the timestamps were being stamped on arrival --
@@ -65,10 +65,12 @@ SELECT MAX(EXTRACT(EPOCH FROM ("ReceivedAt" - "OccurredAt")))::int          AS m
 FROM "TelemetryReadings";
 
 \echo ''
-\echo '== anomalies flagged by ML.NET =='
-SELECT COUNT(*) FILTER (WHERE "IsAnomaly") AS anomalies,
-       COUNT(*)                            AS total
-FROM "TelemetryReadings";
+\echo '== anomalies by detection method =='
+SELECT "DetectionMethod", COUNT(*) FILTER (WHERE "IsAnomaly") AS anomalies,
+       COUNT(*) AS total
+FROM "TelemetryReadings"
+GROUP BY "DetectionMethod"
+ORDER BY "DetectionMethod";
 
 \echo ''
 \echo '== alert outbox: pending must be 0 after the system catches up =='

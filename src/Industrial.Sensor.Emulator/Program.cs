@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Threading.Channels;
 
+using Industrial.Sensor.Emulator;
 using Industrial.Sensor.Emulator.Configuration;
 using Industrial.Sensor.Emulator.Infrastructure;
 using Industrial.Shared;
@@ -192,16 +193,7 @@ public class AcquisitionWorker(
         {
             seq++;
 
-            // Faults are keyed to seq so every device has the same fault cadence.
-            bool isHardwareFailure = seq % 10 == 0;
-            bool isOverHeating = seq % 7 == 0;
-
-            // Normal temperature is uniform in [70, 110).
-            double temp =
-                isHardwareFailure ? -999.0
-                : isOverHeating ? 245.0
-                : Random.Shared.NextDouble() * (110 - 70) + 70;
-
+            var temp = TemperatureSimulation.Sample(seq, Random.Shared);
             double oilPressure = Random.Shared.NextDouble() * (60 - 30) + 30;
 
             var data = new TelemetryDto(
