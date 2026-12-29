@@ -1,5 +1,5 @@
 terraform {
-  required_version = "~> 1.16.0"
+  required_version = "~> 1.17.0"
 
   # Supply bucket, key, and region with -backend-config. Keeping account-specific values out of
   # this block lets the same configuration target separate state stores without committing them.
@@ -11,11 +11,11 @@ terraform {
   required_providers {
     helm = {
       source  = "hashicorp/helm"
-      version = "3.2.0"
+      version = "3.3.0"
     }
     kafka = {
       source  = "Mongey/kafka"
-      version = "0.13.1"
+      version = "0.13.2"
     }
     kubectl = {
       source  = "gavinbunney/kubectl"
@@ -23,7 +23,7 @@ terraform {
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "3.2.1"
+      version = "3.6.0"
     }
   }
 }

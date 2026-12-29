@@ -52,7 +52,7 @@ variable "argocd_namespace" {
 variable "argocd_chart_version" {
   type        = string
   description = "Pinned argo-cd Helm chart version."
-  default     = "9.5.17"
+  default     = "10.20.14"
 }
 
 variable "argocd_server_service_type" {
@@ -75,7 +75,7 @@ variable "install_external_secrets_operator" {
 variable "external_secrets_chart_version" {
   type        = string
   description = "Pinned External Secrets Operator Helm chart version."
-  default     = "2.8.0"
+  default     = "3.0.0"
 }
 
 variable "external_secret" {

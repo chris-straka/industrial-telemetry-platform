@@ -28,14 +28,14 @@ jobs:
       TF_VAR_kafka_sasl_username: ${{ secrets.PROD_KAFKA_SASL_USERNAME }}
       TF_VAR_kafka_sasl_password: ${{ secrets.PROD_KAFKA_SASL_PASSWORD }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7.0.1
 
       - uses: hashicorp/setup-terraform@v4.0.1
         with:
-          terraform_version: 1.16.0
+          terraform_version: 1.17.3
 
       - name: Configure AWS credentials for remote state
-        uses: aws-actions/configure-aws-credentials@v6.2.3
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ vars.TERRAFORM_AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
