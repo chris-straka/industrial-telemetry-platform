@@ -4,7 +4,7 @@ docker_build('diagnostics-worker', '.', dockerfile='src/Industrial.Diagnostics.W
 docker_build('sensor-emulator', '.', dockerfile='src/Industrial.Sensor.Emulator/Dockerfile')
 docker_build('web-api', '.', dockerfile='src/Industrial.Web.Api/Dockerfile')
 
-# Development uses node:24, production uses my dockerfile
+# Development uses node:26, production uses my dockerfile
 # Dashboard only needs the package.json for the build context
 # docker_build('web-dashboard', 'src/Industrial.Web.Dashboard', dockerfile='src/Industrial.Web.Dashboard/Dockerfile')
 

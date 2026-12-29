@@ -95,7 +95,7 @@ For optional model-generated text, follow [.env.example](.env.example) and enabl
 
 ## Build and test
 
-Use .NET 10, Node 24, npm and uv. On Apple Silicon, `brew install protobuf grpc` supplies native code generators if Rosetta is unavailable.
+Use .NET 10, Node 26, npm and uv. On Apple Silicon, `brew install protobuf grpc` supplies native code generators if Rosetta is unavailable.
 
 ```sh
 make restore

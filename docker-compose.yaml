@@ -19,7 +19,7 @@ services:
       - postgres_tls_data:/postgres
 
   web-dashboard:
-    image: node:24-alpine
+    image: node:26-alpine
     working_dir: /app
     # Mount your local source code so `ng serve` sees changes
     volumes:
