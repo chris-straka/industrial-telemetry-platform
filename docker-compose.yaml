@@ -3,7 +3,7 @@ services:
   # Generates a private development CA plus separate server/client leaf volumes. The CA private
   # key is never mounted into an application, and identities survive ordinary restarts.
   dev-pki-init:
-    image: alpine:3.23
+    image: alpine:3.25
     user: "0:0"
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -300,7 +300,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:18
+    image: postgres:19
     volumes:
       - postgres_data:/var/lib/postgresql
       - postgres_tls_data:/postgres-tls:ro
@@ -344,7 +344,7 @@ services:
   # initialized before the roles existed. Runs after postgres is healthy and before
   # anything connects as a workload role.
   postgres-init:
-    image: postgres:18
+    image: postgres:19
     volumes:
       - ./postgres/init-roles.sql:/init/init-roles.sql:ro
       - postgres_tls_data:/pg-tls:ro
@@ -363,7 +363,7 @@ services:
         condition: service_healthy
 
   pgadmin:
-    image: dpage/pgadmin4:9.14
+    image: dpage/pgadmin4:9.20
     ports:
       - "127.0.0.1:5050:80"
     environment:
@@ -376,7 +376,7 @@ services:
         condition: service_healthy
 
   kafka-storage-init:
-    image: alpine:3.23
+    image: alpine:3.25
     user: "0:0"
     command: ["sh", "-c", "chown -R 1000:1000 /data"]
     volumes:
@@ -385,7 +385,7 @@ services:
   kafka:
     # Apache's official image is multi-architecture, so Apple silicon runs natively instead of
     # emulating Bitnami's amd64-only public image.
-    image: apache/kafka:4.2.0
+    image: apache/kafka:4.4.0
     hostname: kafka
     environment:
       KAFKA_NODE_ID: 0
@@ -458,7 +458,7 @@ services:
   # Imports the dev CA into a Java truststore with keytool. The openssl-minted files
   # all come from dev-pki-init; only this Java-native step needs the Kafka image.
   kafka-truststore-init:
-    image: apache/kafka:4.2.0
+    image: apache/kafka:4.4.0
     user: "0:0"
     volumes:
       - dev_pki_authority_data:/authority:ro
@@ -476,7 +476,7 @@ services:
         chmod 0444 /kafka/ca.p12
 
   kafka-init:
-    image: apache/kafka:4.2.0
+    image: apache/kafka:4.4.0
     volumes:
       - kafka_tls_data:/tls:ro
     depends_on:
@@ -536,7 +536,7 @@ services:
   # keeping backend-specific details out of application code.
   otel-collector:
     # "Contrib" version includes the extra plugins needed to talk to Prometheus and Kafka
-    image: otel/opentelemetry-collector-contrib:0.151.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     volumes:
       - ./monitoring/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
@@ -548,7 +548,7 @@ services:
   # The observability images run as distinct non-root users. Named volumes are initially owned
   # by root, so prepare them once before the backends try to create their data directories.
   observability-storage-init:
-    image: alpine:3.23
+    image: alpine:3.25
     user: "0:0"
     command:
       - sh
@@ -565,7 +565,7 @@ services:
       - alertmanager_data:/alertmanager
 
   loki:
-    image: grafana/loki:3.7.2
+    image: grafana/loki:3.7.11
     ports:
       - "127.0.0.1:3100:3100"
     volumes:
@@ -577,7 +577,7 @@ services:
         condition: service_completed_successfully
 
   prometheus:
-    image: prom/prometheus:v3.11.3
+    image: prom/prometheus:v3.17.0
     volumes:
       - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus-alerts.yaml:/etc/prometheus/rules/industrial-platform.yaml:ro
@@ -598,7 +598,7 @@ services:
   # Receives Prometheus alerts and emails them to the local MailHog inbox.
   # Clustering is disabled: a single demo instance has no peers to gossip with.
   alertmanager:
-    image: prom/alertmanager:v0.27.0
+    image: prom/alertmanager:v0.35.1
     volumes:
       - ./monitoring/alertmanager.yaml:/etc/alertmanager/alertmanager.yaml:ro
       - alertmanager_data:/alertmanager
@@ -620,7 +620,7 @@ services:
       - "127.0.0.1:8025:8025"
 
   tempo:
-    image: grafana/tempo:3.0.2
+    image: grafana/tempo:3.1.2
     ports:
       - "127.0.0.1:3200:3200"
       # 4317 host port removed to avoid conflict with OTel Collector
@@ -633,7 +633,7 @@ services:
         condition: service_completed_successfully
 
   grafana:
-    image: grafana/grafana:13.0.1
+    image: grafana/grafana:13.4.1
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

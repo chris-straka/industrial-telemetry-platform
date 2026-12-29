@@ -339,12 +339,12 @@ tls_volume_name() {
 read_gateway_allowlist() {
     # Ingestion mounts its TLS volume read-only, so the allowlist is edited through
     # a transient helper container holding the same named volume read-write.
-    docker run --rm --volume "$(tls_volume_name):/tls:ro" alpine:3.23 \
+    docker run --rm --volume "$(tls_volume_name):/tls:ro" alpine:3.25 \
         cat /tls/allowed-client-sha256.txt
 }
 
 write_gateway_allowlist() {
-    docker run --rm --interactive --volume "$(tls_volume_name):/tls" alpine:3.23 \
+    docker run --rm --interactive --volume "$(tls_volume_name):/tls" alpine:3.25 \
         sh -c 'cat > /tls/allowed-client-sha256.txt'
 }
 
