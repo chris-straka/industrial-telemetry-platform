@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Industrial.Diagnostics.Worker/Features/Diagnostics/ML/DetectorSchema.cs" Link="DetectorSchema.cs" />
-    <PackageReference Include="Microsoft.ML" Version="5.0.0" />
-    <PackageReference Include="Microsoft.ML.TimeSeries" Version="5.0.0" />
+    <PackageReference Include="Microsoft.ML" Version="6.0.0" />
+    <PackageReference Include="Microsoft.ML.TimeSeries" Version="6.0.0" />
   </ItemGroup>
 </Project>
