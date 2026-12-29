@@ -4,7 +4,7 @@ projects:
   - id: telemetry
     name: "IoT Telemetry & Anomaly Detection Platform"
     context: "Personal Project"
-    stack: ".NET 11, gRPC, Kafka, PostgreSQL, ML.NET, SQLite, Angular, SignalR"
+    stack: ".NET, gRPC, Kafka, PostgreSQL, ML.NET, SQLite, Angular, SignalR"
     bullets:
       - id: arch
         track: both
