@@ -141,6 +141,10 @@ istio:
 
 # Dependency configuration. PostgreSQL reads its password from the same pre-provisioned Secret as
 # the diagnostics worker; no database credentials are committed in this values file.
+global:
+  security:
+    allowInsecureImages: true
+
 postgresql:
   enabled: true
   fullnameOverride: industrial-platform-postgresql
@@ -176,11 +180,15 @@ kafka:
       size: 8Gi
   broker:
     replicaCount: 0
-  extraConfig: |
-    auto.create.topics.enable=false
-    offsets.topic.replication.factor=1
-    transaction.state.log.min.isr=1
-    transaction.state.log.replication.factor=1
+  # Bitnami moved its versioned public images to this unmaintained archive. The chart checks for the
+  # original repository name, so global.security.allowInsecureImages must accept the new one.
+  image:
+    repository: bitnamilegacy/kafka
+  overrideConfiguration:
+    auto.create.topics.enable: false
+    offsets.topic.replication.factor: 1
+    transaction.state.log.min.isr: 1
+    transaction.state.log.replication.factor: 1
   provisioning:
     enabled: true
     # Keep this as a normal Job. A post-install hook can deadlock `helm --wait`, because the
@@ -207,5 +215,6 @@ kube-prometheus-stack:
 tempo:
   enabled: false
 
+# Loki 7 also requires loki.storage bucket names before it renders.
 loki:
   enabled: false

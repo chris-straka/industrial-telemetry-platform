@@ -1,18 +1,18 @@
 dependencies:
 - name: postgresql
   repository: oci://registry-1.docker.io/bitnamicharts
-  version: 15.2.5
+  version: 18.12.34
 - name: kafka
   repository: oci://registry-1.docker.io/bitnamicharts
-  version: 28.0.1
+  version: 32.4.3
 - name: kube-prometheus-stack
   repository: https://prometheus-community.github.io/helm-charts
-  version: 58.2.0
+  version: 96.11.1
 - name: tempo
   repository: https://grafana.github.io/helm-charts
-  version: 1.7.1
+  version: 1.24.4
 - name: loki
   repository: https://grafana.github.io/helm-charts
-  version: 5.43.0
-digest: sha256:51969cda65589ce5072fd4e54b0d95e081f6579a8f285151377c9627e3d444e2
-generated: "2026-09-02T16:13:35.236628-06:00"
+  version: 7.8.0
+digest: sha256:cd753550ca31ca806ed03932f65a6c377fa429c0df4ea6fc1cd00e6d853d5030
+generated: "2026-12-28T18:11:06.80199-06:00"
