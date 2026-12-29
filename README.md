@@ -6,7 +6,7 @@ This .NET 11 pipeline collects readings from simulated machines during cloud out
 
 [Architecture](#architecture) · [Run the outage demo](#outage-demo) · [Try the detector without Docker](#detector-replay) · [Trace a reading](docs/LEARN.md) · [Interview walkthrough](docs/Interview.md)
 
-https://github.com/user-attachments/assets/572196d7-02e1-4fe9-8b5b-34beaeb642d7
+https://github.com/user-attachments/assets/9cabc9be-c0b9-48c7-8202-35259d9349f5
 
 _A real outage in the local stack: the cloud service stops, 108 readings wait at the gateway, and all 108 arrive when it returns. Parts are sped up, Grafana refreshes every 5 seconds, and the diagram was added in editing._
 
