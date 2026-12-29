@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY ["Directory.Build.props", "./"]
 COPY ["src/Industrial.Sensor.EdgeGateway/Industrial.Sensor.EdgeGateway.csproj", "src/Industrial.Sensor.EdgeGateway/"]
@@ -8,7 +8,7 @@ RUN dotnet restore "src/Industrial.Sensor.EdgeGateway/Industrial.Sensor.EdgeGate
 COPY . .
 RUN dotnet publish "src/Industrial.Sensor.EdgeGateway/Industrial.Sensor.EdgeGateway.csproj" -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 
 # The aspnet image ships no HTTP client, so the compose healthcheck has nothing to call

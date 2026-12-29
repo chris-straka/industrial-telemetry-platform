@@ -1,7 +1,7 @@
 # Implicit imports
 
 [Directory.Build.props](../Directory.Build.props) enables implicit imports. A Debug build generates
-`src/Industrial.Diagnostics.Worker/obj/Debug/net10.0/Industrial.Diagnostics.Worker.GlobalUsings.g.cs`
+`src/Industrial.Diagnostics.Worker/obj/Debug/net11.0/Industrial.Diagnostics.Worker.GlobalUsings.g.cs`
 with the namespaces supplied by the SDK.
 
 [security](https://learn.microsoft.com/en-us/aspnet/core/security/?view=aspnetcore-10.0)
@@ -81,7 +81,7 @@ It's not copied into your build output like NuGet packages are via `PackageRefer
 
 ```Dockerfile
 # If you need Microsoft.AspNetCore.App
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 # If you don't need it
 FROM mcr.microsoft.com/dotnet/runtime
 ```

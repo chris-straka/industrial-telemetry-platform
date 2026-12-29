@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 COPY ["Directory.Build.props", "./"]
@@ -9,7 +9,7 @@ RUN dotnet restore "src/Industrial.Diagnostics.Worker/Industrial.Diagnostics.Wor
 COPY . .
 RUN dotnet publish "src/Industrial.Diagnostics.Worker/Industrial.Diagnostics.Worker.csproj" -c Release -o /out --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \

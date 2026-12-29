@@ -1,6 +1,6 @@
 # IoT Telemetry & Anomaly Detection
 
-This .NET 10 pipeline collects readings from simulated machines during cloud outages. A SQLite gateway buffers readings locally and retries uploads over gRPC when connectivity returns. An ML.NET worker consumes readings from Kafka to detect temperature spikes on each machine. The web API streams readings and alerts to an Angular dashboard over SignalR.
+This .NET 11 pipeline collects readings from simulated machines during cloud outages. A SQLite gateway buffers readings locally and retries uploads over gRPC when connectivity returns. An ML.NET worker consumes readings from Kafka to detect temperature spikes on each machine. The web API streams readings and alerts to an Angular dashboard over SignalR.
 
 **What if an upload succeeds but the reply gets lost?** The gateway retries with the same message ID. Kafka can deliver both copies, but a unique PostgreSQL index keeps one row per ID. The worker saves an anomaly and its pending alert in the same transaction so another worker can resume publication after a crash.
 
@@ -77,7 +77,7 @@ In [Grafana](http://localhost:3000), watch queue depth and oldest message age. T
 
 ## Detector replay
 
-Run from the repository root with the .NET 10 SDK and Make. This experiment runs locally without Docker, a database or an API key.
+Run from the repository root with the .NET 11 SDK and Make. This experiment runs locally without Docker, a database or an API key.
 
 ```sh
 make replay
@@ -95,7 +95,7 @@ For optional model-generated text, follow [.env.example](.env.example) and enabl
 
 ## Build and test
 
-Use .NET 10, Node 26, npm and uv. On Apple Silicon, `brew install protobuf grpc` supplies native code generators if Rosetta is unavailable.
+Use .NET 11, Node 26, npm and uv. On Apple Silicon, `brew install protobuf grpc` supplies native code generators if Rosetta is unavailable.
 
 ```sh
 make restore

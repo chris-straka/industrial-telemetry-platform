@@ -2,6 +2,8 @@
 # Dashboards build from node:26-alpine (see src/*/Dockerfile) and vitest
 # excludes odd Node 25; keep local toolchain on Node 26 LTS.
 node = "26"
+# Match TargetFramework in Directory.Build.props.
+dotnet = "11"
 helm = "latest"
 # Pinned so `make infra-validate` uses the same Terraform line as the
 # production-plan workflow instead of failing on an unselected shim.

@@ -209,7 +209,7 @@ public static class ReceiveTelemetryEndpoint
                 // SQLite's EF provider cannot translate DateTimeOffset ordering. Keep the limit
                 // parameterized in raw SQL, then shape at most 200 rows in memory.
                 var rows = await db
-                    .QuarantinedTelemetryRecords.FromSqlInterpolated(
+                    .QuarantinedTelemetryRecords.FromSql(
                         $"""
                         SELECT *
                         FROM "QuarantinedTelemetryRecords"
