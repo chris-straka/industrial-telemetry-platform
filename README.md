@@ -6,6 +6,10 @@ This .NET 10 pipeline collects readings from simulated machines during cloud out
 
 [Architecture](#architecture) · [Run the outage demo](#outage-demo) · [Try the detector without Docker](#detector-replay) · [Trace a reading](docs/LEARN.md) · [Interview walkthrough](docs/Interview.md)
 
+https://github.com/user-attachments/assets/572196d7-02e1-4fe9-8b5b-34beaeb642d7
+
+_A real outage in the local stack: the cloud service stops, 108 readings wait at the gateway, and all 108 arrive when it returns. Parts are sped up, Grafana refreshes every 5 seconds, and the diagram was added in editing._
+
 ![Four simulated machines on the Angular dashboard, with a temperature chart, probe faults and recent alerts](docs/dashboard.png)
 
 _Production dashboard build with synthetic SignalR readings and illustrative alert text. Gaps in a line mark readings outside the probe range. Hiding a machine leaves its alerts visible._
